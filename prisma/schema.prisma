@@ -66,6 +66,7 @@ model Felhasznalok {
   // --- BYOK Beállítások ---
   ai_provider         String?
   ai_modell           String?   // Opcionális egyedi modell (üresen a szolgáltató alapértelmezett modellje)
+  hirertek_szempontok String?   @db.Text // A hírérték-pontozás egyedi szempontjai (üresen az alapértelmezett, üzleti nézőpont)
   jev_api_key         String?   // Opcionális TypeSafe Jev kulcs az előszűréshez (titkosítva)
   api_key             String?
   custom_ai_endpoint  String?   

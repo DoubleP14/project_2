@@ -1,12 +1,13 @@
 <script lang="ts">
     import { enhance } from '$app/forms'; 
     import { page } from '$app/stores'; 
-    import { Card, Input, Label, Button, Alert, Select, Toggle, Badge, Modal, Tabs, TabItem, Table, TableBody, TableBodyCell, TableBodyRow, TableHead, TableHeadCell, Checkbox } from 'flowbite-svelte';
+    import { Card, Input, Label, Button, Alert, Select, Toggle, Badge, Modal, Tabs, TabItem, Table, TableBody, TableBodyCell, TableBodyRow, TableHead, TableHeadCell, Checkbox, Textarea } from 'flowbite-svelte';
     import { InfoCircleSolid, LockSolid, BellSolid, GlobeSolid, EditOutline, TrashBinOutline, UserCircleSolid, AdjustmentsVerticalSolid, CreditCardSolid, CheckCircleSolid, CloseCircleSolid, ExclamationCircleOutline } from 'flowbite-svelte-icons';
     import { formatDate } from '$lib/utils/format-date';
     import { ALAPERTELMEZETT_MODELLEK } from '$lib/aiModellek';
     import { hatralevoNapok } from '$lib/csomagok';
     import { biztonsagosHref } from '$lib/biztonsagosUrl';
+    import { ALAP_SZEMPONTOK, MAX_SZEMPONT_HOSSZ, SZEMPONT_SABLONOK } from '$lib/hirertekSzempontok';
 
     export let data;
     export let form;
@@ -65,6 +66,16 @@
     let isOwnSourceChecked = false;
 
     let torlesModalNyitva = false;
+
+    // --- HÍRÉRTÉK-SZEMPONTOK (a prompt szerkeszthető része) ---
+    const egysegesit = (s: string) => s.replace(/\r\n/g, '\n').trim();
+    let mentettSzempontok: string = data.felhasznalo?.hirertek_szempontok || ALAP_SZEMPONTOK;
+    let szempontok = mentettSzempontok;
+    let szempontMentes = false;
+    $: egyediSzempontok = egysegesit(mentettSzempontok) !== egysegesit(ALAP_SZEMPONTOK);
+    $: szempontValtozott = egysegesit(szempontok) !== egysegesit(mentettSzempontok);
+    $: szempontTulHosszu = egysegesit(szempontok).length > MAX_SZEMPONT_HOSSZ;
+    $: vanJevKulcs = !!data.felhasznalo?.jev_api_key;
 
     let editModalOpen = false;
     let editingSource: any = null;
@@ -272,7 +283,70 @@
                             Beállítások Mentése
                         </Button>
                     </div>
-                </form> 
+                </form>
+
+                <hr class="my-8 border-gray-200 dark:border-gray-700" />
+
+                <div class="p-5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
+                    <div class="flex flex-wrap items-center gap-2 mb-2">
+                        <Label for="hirertek_szempontok" class="font-bold text-gray-900 dark:text-white text-base">Hírérték-szempontok (AI prompt)</Label>
+                        {#if egyediSzempontok}<Badge color="purple">Egyedi</Badge>{:else}<Badge color="dark">Alapértelmezett</Badge>{/if}
+                    </div>
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
+                        Ez dönti el, kinek a szemszögéből pontozza az AI a hírek fontosságát (0–100). Alapból egy cégvezető vagy elemző szemével pontoz, ezért például a játékipari hírek alacsony pontot kapnak. Válassz egy sablont, vagy írd át, egészítsd ki a szöveget a saját érdeklődésed szerint.
+                        A válasz formátuma, az összefoglaló és a clickbait-pontozás szabályai rögzítettek, azokat ez nem módosítja.
+                    </p>
+
+                    <div class="flex flex-wrap gap-2 mb-3">
+                        {#each SZEMPONT_SABLONOK as sablon}
+                            <Button type="button" size="xs" color={egysegesit(szempontok) === egysegesit(sablon.szoveg) ? 'blue' : 'alternative'} on:click={() => (szempontok = sablon.szoveg)}>
+                                {sablon.nev}
+                            </Button>
+                        {/each}
+                    </div>
+
+                    <form method="POST" action="?/saveHirertekSzempontok" use:enhance={({ formData }) => {
+                        szempontMentes = true;
+                        const visszaallitas = formData.get('visszaallitas') === 'true';
+                        return async ({ result, update }) => {
+                            await update({ reset: false });
+                            szempontMentes = false;
+                            if (result.type === 'success') {
+                                if (visszaallitas) szempontok = ALAP_SZEMPONTOK;
+                                mentettSzempontok = szempontok;
+                            }
+                        };
+                    }}>
+                        <Textarea id="hirertek_szempontok" name="hirertek_szempontok" rows={10} bind:value={szempontok} class="font-mono text-xs leading-5" />
+                        <div class="mt-1.5 flex flex-wrap justify-between gap-2 text-xs">
+                            <span class={szempontTulHosszu ? 'text-red-600 dark:text-red-400 font-medium' : 'text-gray-500 dark:text-gray-400'}>
+                                {egysegesit(szempontok).length} / {MAX_SZEMPONT_HOSSZ} karakter
+                            </span>
+                            {#if szempontValtozott}<span class="text-amber-600 dark:text-amber-400 font-medium">Nem mentett módosítás</span>{/if}
+                        </div>
+
+                        {#if vanJevKulcs && (egyediSzempontok || egysegesit(szempontok) !== egysegesit(ALAP_SZEMPONTOK))}
+                            <p class="mt-3 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 p-3 rounded-lg">
+                                Be van kapcsolva a Jev előszűrés. Az előszűrő nem látja ezeket a szempontokat, és üzleti nézőpontból szűr, így például a játékipari hírek egy része az AI-elemzés előtt kieshet. Egyedi nézőpontnál érdemes kikapcsolni (töröld a Jev kulcsot).
+                            </p>
+                        {/if}
+
+                        <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">
+                            A módosítás a következő elemzésektől érvényes, a már kielemzett hírek pontszáma nem változik. A pontszám a riasztásokat is befolyásolja (témakör-riasztás 71 pont felett, bombahír).
+                        </p>
+
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            <Button type="submit" color="blue" size="sm" disabled={szempontMentes || szempontTulHosszu || !szempontValtozott}>
+                                {szempontMentes ? 'Mentés...' : 'Szempontok mentése'}
+                            </Button>
+                            {#if egyediSzempontok}
+                                <Button type="submit" name="visszaallitas" value="true" color="alternative" size="sm" disabled={szempontMentes}>
+                                    Visszaállítás alapértelmezettre
+                                </Button>
+                            {/if}
+                        </div>
+                    </form>
+                </div>
 
                 <hr class="my-8 border-gray-200 dark:border-gray-700" />
 

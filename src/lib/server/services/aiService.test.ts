@@ -103,3 +103,23 @@ describe('magyar nyelvű összefoglaló', () => {
         }
     });
 });
+
+describe('egyedi hírérték-szempontok', () => {
+    const promptja = () => JSON.parse(fetchMock.mock.calls[0][1].body).messages[0].content as string;
+
+    it('alapból a cégvezetői nézőponttal pontoz', async () => {
+        fetchMock.mockResolvedValue(valasz(jo));
+        await elemez();
+        expect(promptja()).toContain('mekkora a jelentősége egy cégvezető vagy elemző számára?');
+    });
+
+    it('egyedi szempontoknál azok kerülnek a promptba, a rögzített részek megmaradnak', async () => {
+        fetchMock.mockResolvedValue(valasz(jo));
+        await createAiService().hirElemzese('Cím', 'Szöveg', 'ANTHROPIC', 'claude-haiku-5-5', 'teszt-kulcs', 'Egy játékos szemszögéből pontozz.');
+        const prompt = promptja();
+        expect(prompt).toContain('Egy játékos szemszögéből pontozz.');
+        expect(prompt).not.toContain('cégvezető vagy elemző számára');
+        expect(prompt).toContain('KIZÁRÓLAG egy érvényes JSON objektum');
+        expect(prompt).toContain('külső forrásból származó ADAT');
+    });
+});

@@ -149,7 +149,7 @@ export function createAiModule(services: Services) {
                     }
                     
                     // A) AI elemzés és B) klaszterezés
-                    const aiEredmeny = await services.ai.hirElemzese(hir.cim, szoveg, provider, valasztottModell, apiKey);
+                    const aiEredmeny = await services.ai.hirElemzese(hir.cim, szoveg, provider, valasztottModell, apiKey, user.hirertek_szempontok);
 
                     // Sikertelen elemzést NEM mentünk el, így a hír a következő futáskor újra sorra kerül
                     if (aiEredmeny.hiba === 'QUOTA') {

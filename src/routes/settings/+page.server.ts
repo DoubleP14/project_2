@@ -10,6 +10,7 @@ import { jelszoResetLinkKuldese } from '$lib/server/jelszoReset';
 import { csatornaLetoltese, rssFelderites } from '$lib/server/rssLetolto';
 import { torlesLinkKuldese } from '$lib/server/fiokTorles';
 import { httpUrlE, discordWebhookE } from '$lib/biztonsagosUrl';
+import { szempontokMentesre } from '$lib/hirertekSzempontok';
 
 // RSS forrás ellenőrzése mentés előtt: a megadott RSS link olvasható-e, vagy ha nincs megadva,
 // automatikusan megkeressük a weboldal címéből. Így a felhasználó azonnal visszajelzést kap.
@@ -167,6 +168,34 @@ export const actions: Actions = {
             return { success: true, message: 'Beállítások és feliratkozások sikeresen mentve!' };
         } catch (error) {
             console.error(error);
+            return fail(500, { message: 'Hiba történt a mentés során.' });
+        }
+    },
+
+    // --- HÍRÉRTÉK-SZEMPONTOK (a prompt felhasználó által szerkeszthető része) ---
+    // Csak a saját elemzéseit érinti (BYOK, felhasználónkénti hírek); az alappal egyező vagy üres szöveg null-ként mentődik
+    saveHirertekSzempontok: async ({ request, locals }) => {
+        const user = locals.user;
+        if (!user) throw redirect(303, '/login');
+
+        const formData = await request.formData();
+        const visszaallitas = formData.get('visszaallitas') === 'true';
+        const eredmeny = szempontokMentesre(visszaallitas ? null : formData.get('hirertek_szempontok')?.toString());
+        if ('hiba' in eredmeny) return fail(400, { message: eredmeny.hiba });
+
+        try {
+            await services.db.felhasznalok.update({
+                where: { id: user.id },
+                data: { hirertek_szempontok: eredmeny.ertek }
+            });
+            return {
+                success: true,
+                message: eredmeny.ertek
+                    ? 'Az egyedi hírérték-szempontokat elmentettük. A következő elemzésektől ezek szerint pontozunk.'
+                    : 'Az alapértelmezett (üzleti) hírérték-szempontok vannak érvényben.'
+            };
+        } catch (error) {
+            console.error('Hiba a hírérték-szempontok mentésekor:', error);
             return fail(500, { message: 'Hiba történt a mentés során.' });
         }
     },
