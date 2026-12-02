@@ -25,7 +25,7 @@ const elemzes = (felulir = {}) => ({
 });
 
 function tesztkornyezet({ cikkek = 1, kulcsszavak = [], frissHirek = [], user, korabbiErtesites = false }: Beallitas = {}) {
-    const hirek = Array.from({ length: cikkek }, (_, i) => ({ id: i + 1, cim: `Cikk ${i + 1}`, tartalom: 'Szöveg', forras_id: 99, url: 'https://example.org' }));
+    const hirek = Array.from({ length: cikkek }, (_, i) => ({ id: i + 1, cim: `Cikk ${i + 1}`, tartalom: 'Szöveg', forras_id: 99, forras: { forras_nev: 'Minta hírportál' }, url: 'https://example.org' }));
     const naplo = vi.fn().mockResolvedValue({});
     const services = {
         db: {
@@ -149,7 +149,12 @@ describe('riasztás', () => {
         const { services, futtat } = tesztkornyezet({ frissHirek: [friss(50, 1), friss(51, 2)] });
         services.ai.hirElemzese.mockResolvedValue(elemzes({ pontszam: 60 }));
         await futtat();
-        expect(services.notify.ertesitesKuldese.mock.calls[0][2].cim).toContain('BOMBAHÍR');
+        expect(services.notify.ertesitesKuldese.mock.calls[0][2]).toMatchObject({
+            cim: 'Cikk 1',
+            cimke: 'Bombahír',
+            ok: 'Bombahír: 3 különböző forrás is írt róla',
+            forras: 'Minta hírportál'
+        });
     });
 
     it('ugyanannak a forrásnak több cikke nem bombahír', async () => {
@@ -162,7 +167,7 @@ describe('riasztás', () => {
     it('kulcsszó találatnál riaszt', async () => {
         const { services, futtat } = tesztkornyezet({ kulcsszavak: ['CIKK'] });
         await futtat();
-        expect(services.notify.ertesitesKuldese.mock.calls[0][2].cim).toContain('RELEVÁNS TÉMA');
+        expect(services.notify.ertesitesKuldese.mock.calls[0][2].ok).toBe('Figyelt kulcsszó: CIKK');
     });
 
     // Címváltozás miatti újraelemzésnél is ez véd: a hír mindig a saját klaszteréhez tartozik, így korábbi riasztása megtalálható

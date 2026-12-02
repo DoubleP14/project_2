@@ -1,20 +1,17 @@
 <script lang="ts">
     import { Card, Badge, Button, Input } from 'flowbite-svelte';
-    import { SearchSolid, CogSolid, RefreshOutline } from 'flowbite-svelte-icons';
+    import { SearchOutline, CogSolid } from 'flowbite-svelte-icons';
     import { formatDate } from '$lib/utils/format-date';
     import { biztonsagosHref } from '$lib/biztonsagosUrl';
     import { eloszurtE } from '$lib/hirSzabalyok';
+    import { KATEGORIA_SZOTAR } from '$lib/kategoriak';
 
     export let data;
     
     // --- KATEGÓRIÁK DEFINIÁLÁSA A GOMBOKHOZ ---
     const kategoriak = [
-        { id: 'osszes', nev: '🌐 Összes Hír' },
-        { id: 'politika', nev: '🏛️ Politika & Belföld' },
-        { id: 'gazdasag', nev: '💼 Gazdaság' },
-        { id: 'kulfold', nev: '🌍 Külföld' },
-        { id: 'tech', nev: '💻 Tech & Tudomány' },
-        { id: 'sport', nev: '⚽ Sport' }
+        { id: 'osszes', nev: 'Összes hír' },
+        ...Object.entries(KATEGORIA_SZOTAR).map(([id, { nev }]) => ({ id, nev }))
     ];
 
     // --- GAP ANALYSIS (HIÁNYZÓ HÍREK) LOGIKA ---
@@ -76,11 +73,7 @@
 
 <div class="container mx-auto p-4 mt-8 max-w-7xl">
     
-    <div class="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
-        <h1 class="text-4xl font-extrabold text-gray-900 dark:text-white text-center sm:text-left">
-            <span class="text-blue-600 dark:text-blue-500">Hírelemző</span>
-        </h1>
-    </div>
+    <h1 class="mb-6 text-3xl font-extrabold text-gray-900 dark:text-white">Hírek</h1>
 
     <!-- ELSŐ LÉPÉSEK -->
     {#if elsoLepesekLatszik}
@@ -115,7 +108,7 @@
     {#if !data.vanApiKulcs && !elsoLepesekLatszik}
         <div class="mb-8 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-300 dark:border-yellow-800 rounded-xl">
             <div>
-                <h3 class="font-bold text-yellow-800 dark:text-yellow-300">Nincs beállítva AI API kulcs</h3>
+                <h3 class="font-bold text-yellow-800 dark:text-yellow-300">Nincs beállítva AI API-kulcs</h3>
                 <p class="text-sm text-yellow-700 dark:text-yellow-200 mt-1">
                     A hírek automatikus elemzéséhez (összefoglaló, hangulat, hírérték) add meg a saját AI szolgáltatód API kulcsát. Kulcs nélkül a rendszer nem végez elemzést.
                 </p>
@@ -146,57 +139,43 @@
         </div>
     {/if}
 
-    <!-- SZŰRŐ MODUL -->
-    <div class="mb-10 p-6 bg-gray-50 dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-        
-        <h2 class="text-xl font-bold mb-3 text-gray-900 dark:text-white">Gyorsszűrők (Kategóriák)</h2>
-        <div class="flex flex-wrap gap-3 mb-6">
+    <!-- SZŰRŐK: egy sor témakör, egy sor keresés és rendezés, hogy a hírek minél előbb látszódjanak -->
+    <div class="mb-8 space-y-4">
+        <nav class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="Témakörök">
             {#each kategoriak as kat}
-                <Button 
+                <Button
                     href={szuroLink({ kategoria: kat.id })}
                     color={data.aktivKategoria === kat.id ? 'blue' : 'light'}
-                    class="rounded-full px-5 py-2 font-bold shadow-sm transition-transform hover:scale-105"
+                    size="sm"
+                    class="shrink-0 font-semibold"
+                    aria-current={data.aktivKategoria === kat.id ? 'page' : undefined}
                 >
                     {kat.nev}
                 </Button>
             {/each}
-        </div>
+        </nav>
 
-        <hr class="mb-6 border-gray-200 dark:border-gray-700" />
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <form method="GET" class="flex w-full gap-2 lg:max-w-lg" role="search">
+                <!-- Megtartja a kategóriát és a rendezést -->
+                {#if data.aktivKategoria !== 'osszes'}
+                    <input type="hidden" name="kategoria" value={data.aktivKategoria} />
+                {/if}
+                {#if data.rendezes === 'friss'}
+                    <input type="hidden" name="rendezes" value="friss" />
+                {/if}
+                <Input name="q" size="md" placeholder="Keresés a hírekben" aria-label="Keresés a hírekben" value={data.keresoKifejezes} />
+                <Button type="submit" color="blue" class="shrink-0" aria-label="Keresés"><SearchOutline class="h-4 w-4" /></Button>
+                {#if data.keresoKifejezes}
+                    <Button href={szuroLink({ q: '' })} color="light" class="shrink-0">Törlés</Button>
+                {/if}
+            </form>
 
-        <h2 class="text-xl font-bold mb-3 text-gray-900 dark:text-white">Szabad Szavas Keresés</h2>
-        <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
-            Keress rá bármilyen kifejezésre az aktuális hírfolyamban. (Ez nem módosítja a riasztásaidat!)
-        </p>
-        
-        <form method="GET" class="flex gap-2 mb-2 max-w-lg">
-            <!-- Megtartja a kategóriát, ha van -->
-            {#if data.aktivKategoria !== 'osszes'}
-                <input type="hidden" name="kategoria" value={data.aktivKategoria} />
-            {/if}
-            {#if data.rendezes === 'friss'}
-                <input type="hidden" name="rendezes" value="friss" />
-            {/if}
-            <Input name="q" placeholder="Keress cikkekre, személyekre..." value={data.keresoKifejezes} />
-            <Button type="submit" color="blue"><SearchSolid class="w-4 h-4 mr-2"/> Keresés</Button>
-            {#if data.keresoKifejezes}
-                <Button href={szuroLink({ q: '' })} color="light">Törlés</Button>
-            {/if}
-        </form>
-
-        <hr class="my-6 border-gray-200 dark:border-gray-700" />
-
-        <h2 class="text-xl font-bold mb-3 text-gray-900 dark:text-white">Rendezés</h2>
-        <div class="flex flex-wrap items-center gap-3">
-            <Button href={szuroLink({ rendezes: 'fontossag' })} color={data.rendezes === 'fontossag' ? 'blue' : 'light'} class="rounded-full px-5 py-2 font-bold shadow-sm">
-                ⭐ Fontosság szerint
-            </Button>
-            <Button href={szuroLink({ rendezes: 'friss' })} color={data.rendezes === 'friss' ? 'blue' : 'light'} class="rounded-full px-5 py-2 font-bold shadow-sm">
-                🕒 Legfrissebb elöl
-            </Button>
-            {#if data.rendezes === 'fontossag'}
-                <p class="text-sm text-gray-500 dark:text-gray-400">A kiemelt hírértékű hírek előre, a clickbait és alacsony hírértékű tartalmak hátra kerülnek.</p>
-            {/if}
+            <div class="flex shrink-0 items-center gap-2 text-sm">
+                <span class="text-gray-500 dark:text-gray-400">Rendezés:</span>
+                <Button href={szuroLink({ rendezes: 'fontossag' })} size="xs" color={data.rendezes === 'fontossag' ? 'blue' : 'light'} title="A kiemelt hírek előre, a clickbait és az alacsony hírértékű cikkek hátra kerülnek">Fontosság</Button>
+                <Button href={szuroLink({ rendezes: 'friss' })} size="xs" color={data.rendezes === 'friss' ? 'blue' : 'light'}>Legfrissebb</Button>
+            </div>
         </div>
     </div>
 
@@ -206,69 +185,44 @@
             
             {@const isHianyozo = data.vanSajatForras && elemzes.hir.cluster_id && !sajatKlaszterek.has(elemzes.hir.cluster_id)}
 
-            <div class="relative transition-transform duration-300 {isHianyozo ? 'scale-[1.01] z-10' : ''}">
-                
-                {#if isHianyozo}
-                    <div class="absolute -top-3 -right-3 z-20 animate-pulse">
-                        <Badge color="red" class="shadow-lg px-3 py-1.5 font-extrabold text-sm border border-red-500">
-                            HIÁNYZÓ HÍR!
-                        </Badge>
-                    </div>
-                {/if}
-
-                <Card size="xl" class="max-w-none flex flex-col justify-between h-full shadow-lg hover:shadow-xl transition-shadow {isHianyozo ? 'ring-4 ring-red-500 dark:ring-red-600' : ''}">
-                    
+                <Card size="xl" class="max-w-none flex flex-col justify-between h-full shadow-sm">
                     <div class="mb-4">
-                        <h5 class="mb-3 text-xl font-bold tracking-tight text-gray-900 dark:text-white">
+                        <h2 class="mb-1 text-xl font-bold leading-snug text-gray-900 dark:text-white">
                             {elemzes.hir.cim}
-                        </h5>
-                        
+                        </h2>
+                        <p class="mb-3 text-sm text-gray-500 dark:text-gray-400">
+                            {elemzes.hir.forras?.forras_nev || 'Ismeretlen forrás'}{#if elemzes.hir.datum}, {formatDate('%Y. $m %d.', elemzes.hir.datum)}{/if}
+                        </p>
+
+                        <!-- Színek: zöld és piros csak a hangulaté, a hírérték kék vagy szürke, a figyelmeztetés sárga -->
                         <div class="flex flex-wrap items-center gap-2 mb-4">
-                            <Badge color="dark" rounded class="font-bold border border-gray-600">
-                                {elemzes.hir.forras?.forras_nev || 'Ismeretlen'}
-                            </Badge>
+                            {#if isHianyozo}
+                                <Badge color="yellow" class="font-semibold" title="A saját forrásod még nem írt erről az eseményről">Hiányzó hír</Badge>
+                            {/if}
+
+                            {#if elemzes.pontszam !== undefined && elemzes.pontszam !== null}
+                                <Badge color={elemzes.pontszam > 70 ? 'blue' : 'dark'} class="font-semibold">Hírérték: {elemzes.pontszam}</Badge>
+                            {/if}
 
                             {#if eloszurtE(elemzes.hasznalt_modell)}
-                                <Badge color="dark" rounded class="border border-dashed border-gray-500" title="Az előszűrő alacsony hírértékűnek ítélte, ezért nem készült róla AI-elemzés">Előszűrt</Badge>
+                                <Badge color="dark" class="border border-dashed border-gray-500" title="Az előszűrő alacsony hírértékűnek ítélte, ezért nem készült róla AI-elemzés">Előszűrt</Badge>
                             {:else if elemzes.hangulat === 'POZITIV'}
-                                <Badge color="green" rounded>Pozitív</Badge>
+                                <Badge color="green">Pozitív</Badge>
                             {:else if elemzes.hangulat === 'NEGATIV'}
-                                <Badge color="red" rounded>Negatív</Badge>
+                                <Badge color="red">Negatív</Badge>
                             {:else}
-                                <Badge color="dark" rounded>Semleges</Badge>
+                                <Badge color="dark">Semleges</Badge>
                             {/if}
-                            
-                            {#if elemzes.pontszam !== undefined && elemzes.pontszam !== null}
-                                {#if elemzes.pontszam <= 30}
-                                    <Badge color="red" rounded class="font-bold">📉 Hírérték: {elemzes.pontszam}</Badge>
-                                {:else if elemzes.pontszam <= 70}
-                                    <Badge color="yellow" rounded class="font-bold">📊 Hírérték: {elemzes.pontszam}</Badge>
-                                {:else}
-                                    <Badge color="green" rounded class="font-bold">🚀 Hírérték: {elemzes.pontszam}</Badge>
-                                {/if}
-                            {/if}
-                            
+
                             <!-- Az előszűrő clickbait-pontszáma tényszerű címekre is magas, ezért kiszűrt cikknél nem jelenítjük meg -->
                             {#if elemzes.clickbait !== undefined && elemzes.clickbait !== null && !eloszurtE(elemzes.hasznalt_modell)}
                                 {#if elemzes.clickbait >= 71}
-                                    <Badge color="red" rounded class="font-extrabold border border-red-500 animate-pulse">
-                                        🚨 Clickbait!
-                                    </Badge>
+                                    <Badge color="yellow" class="font-semibold">Clickbait</Badge>
                                 {:else if elemzes.clickbait >= 31}
-                                    <Badge color="yellow" rounded class="font-bold">
-                                        ⚠️ Hatásvadász cím
-                                    </Badge>
+                                    <Badge color="yellow">Hatásvadász cím</Badge>
                                 {:else}
-                                    <Badge color="green" rounded class="font-bold text-green-800">
-                                        ✅ Tényszerű
-                                    </Badge>
+                                    <Badge color="dark">Tényszerű cím</Badge>
                                 {/if}
-                            {/if}
-                            
-                            {#if elemzes.hir.datum}
-                                <span class="text-xs text-gray-500 dark:text-gray-400 font-medium ml-auto">
-                                    {formatDate('%Y. $m %d.', elemzes.hir.datum)}
-                                </span>
                             {/if}
                         </div>
 
@@ -277,34 +231,27 @@
                         </p>
                     </div>
 
-                    <Button href={biztonsagosHref(elemzes.hir.url)} target="_blank" rel="noopener noreferrer" color="{isHianyozo ? 'red' : 'alternative'}" class="w-full mt-4 font-bold">
-                        Eredeti cikk elolvasása
+                    <Button href={biztonsagosHref(elemzes.hir.url)} target="_blank" rel="noopener noreferrer" color="alternative" class="w-full mt-4 font-semibold">
+                        Cikk megnyitása
                     </Button>
-                    
                 </Card>
-            </div>
         {/each}
 
         {#if konkurenciaCikkek.length > visibleCount}
             <div class="col-span-full flex justify-center mt-6 mb-4">
-                <Button color="alternative" size="lg" class="font-bold px-10 py-3 shadow-md border-gray-300 dark:border-gray-600 hover:text-blue-600 transition-all hover:scale-105" on:click={() => visibleCount += 6}>
-                    Mutass többet ({konkurenciaCikkek.length - visibleCount} hír maradt)
+                <Button color="alternative" size="lg" class="font-semibold" on:click={() => visibleCount += 6}>
+                    További hírek ({konkurenciaCikkek.length - visibleCount})
                 </Button>
             </div>
         {/if}
 
         {#if konkurenciaCikkek.length === 0 && !elsoLepesekLatszik}
-            <Card size="xl" class="col-span-full text-center shadow-lg dark:bg-gray-800 w-full max-w-none py-16 mt-4 border border-gray-200 dark:border-gray-700">
-                <SearchSolid class="w-24 h-24 mx-auto text-blue-500 mb-6 animate-pulse" />
-                <h2 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-4">Jelenleg üres a hírfolyamod!</h2>
-                <p class="text-lg text-gray-500 dark:text-gray-400 mb-8 max-w-2xl mx-auto">
-                    Nincs a szűrésnek megfelelő cikk. Válassz az "Összes Hír" kategóriát, vagy töröld az egyedi kulcsszavakat.
+            <Card size="xl" class="col-span-full w-full max-w-none py-12 text-center shadow-sm">
+                <h2 class="mb-2 text-xl font-bold text-gray-900 dark:text-white">Nincs a szűrésnek megfelelő hír</h2>
+                <p class="mx-auto mb-6 max-w-xl text-gray-500 dark:text-gray-400">
+                    Válassz másik témakört, vagy módosítsd a keresést. A híreket 7 napig őrizzük meg.
                 </p>
-                <div class="flex flex-col sm:flex-row justify-center items-center gap-4">
-                    <Button href="?kategoria=osszes" color="blue" size="lg" class="font-bold w-full sm:w-auto">
-                        <RefreshOutline class="w-5 h-5 mr-2" /> Összes hír mutatása
-                    </Button>
-                </div>
+                <div><Button href="?kategoria=osszes" color="blue" class="font-semibold">Összes hír mutatása</Button></div>
             </Card>
         {/if}
 

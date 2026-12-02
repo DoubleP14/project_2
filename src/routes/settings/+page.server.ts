@@ -11,6 +11,10 @@ import { csatornaLetoltese, rssFelderites } from '$lib/server/rssLetolto';
 import { torlesLinkKuldese } from '$lib/server/fiokTorles';
 import { httpUrlE, discordWebhookE } from '$lib/biztonsagosUrl';
 import { szempontokMentesre } from '$lib/hirertekSzempontok';
+import { kezbesitesiHiba } from '$lib/server/ertesitesSablon';
+
+// A titkosítva tárolt mezők: a böngésző csak azt tudja meg, hogy be vannak-e állítva
+const TITKOS_MEZOK = ['api_key', 'jev_api_key', 'youtube_api_key', 'discord_webhook', 'telegram_chat_id'] as const;
 
 // RSS forrás ellenőrzése mentés előtt: a megadott RSS link olvasható-e, vagy ha nincs megadva,
 // automatikusan megkeressük a weboldal címéből. Így a felhasználó azonnal visszajelzést kap.
@@ -67,32 +71,33 @@ export const load: PageServerLoad = async ({ locals }) => {
         orderBy: { hozzadas_ideje: 'asc' }
     });
 
-    // BIZTONSÁG: Nem küldi ki a nyers kulcsokat a böngészőbe!
-    let displayApiKey = felhasznalo?.api_key ? '•••••••••••••••••••••••••••• (Titkosítva mentve)' : '';
-    let displayJevKey = felhasznalo?.jev_api_key ? '•••••••••••••••••••••••••••• (Titkosítva mentve)' : '';
-    let displayYoutubeKey = felhasznalo?.youtube_api_key ? '•••••••••••••••••••••••••••• (Titkosítva mentve)' : '';
-    let displayDiscord = felhasznalo?.discord_webhook ? '•••••••••••••••••••••••••••• (Titkosítva mentve)' : '';
-    let displayTelegram = felhasznalo?.telegram_chat_id ? '•••••••••••••••••••••••••••• (Titkosítva mentve)' : '';
-
-    // BIZTONSÁG: a jelszó-hash, a tokenek és a belső azonosítók SOHA nem kerülnek a böngészőbe
+    // BIZTONSÁG: a jelszó-hash, a tokenek, a titkosított kulcsok és a belső azonosítók SOHA nem kerülnek a böngészőbe
     const {
         password_hash, verification_token, verification_lejarat, jelszo_reset_token, fiok_torles_token, fiok_torles_lejarat, jelszo_reset_lejarat,
-        google_id, token_verzio, utolso_fizetes_session, ...biztonsagosAdatok
+        google_id, token_verzio, utolso_fizetes_session,
+        api_key, jev_api_key, youtube_api_key, discord_webhook, telegram_chat_id, ...biztonsagosAdatok
     } = felhasznalo ?? ({} as NonNullable<typeof felhasznalo>);
 
     return {
         // Bejelentkezési módok (a Beállítások "Bejelentkezési módok" blokkjához)
         bejelentkezes: { vanJelszo: !!password_hash, vanGoogle: !!google_id },
-        felhasznalo: {
-            ...biztonsagosAdatok,
-            api_key: displayApiKey,
-            jev_api_key: displayJevKey,
-            youtube_api_key: displayYoutubeKey,
-            discord_webhook: displayDiscord,
-            telegram_chat_id: displayTelegram
+        felhasznalo: biztonsagosAdatok,
+        beallitva: {
+            api_key: !!api_key,
+            jev_api_key: !!jev_api_key,
+            youtube_api_key: !!youtube_api_key,
+            discord_webhook: !!discord_webhook,
+            telegram_chat_id: !!telegram_chat_id
         },
         forrasok: forrasok,
-        ertesitesek: ertesitesek,
+        ertesitesek: ertesitesek.map((e: typeof ertesitesek[number]) => ({
+            id: e.id,
+            cim: e.hir?.cim ?? null,
+            csatorna: e.csatorna,
+            ok: e.ok,
+            hiba: e.sikeres ? null : kezbesitesiHiba(e.uzenet),
+            elkuldve_ekkor: e.elkuldve_ekkor
+        })),
         kulcsszavak: kulcsszavakDB
     };
 };
@@ -125,13 +130,6 @@ export const actions: Actions = {
         const feliratkozottKategoriak = (formData.getAll('feliratkozott_kategoriak') as string[])
             .filter(k => k in KATEGORIA_SZOTAR);
         
-        // Kulcsok kiolvasása
-        let apiKey = formData.get('api_key')?.toString().trim();
-        let youtubeApiKey = formData.get('youtube_api_key')?.toString().trim();
-        let jevApiKey = formData.get('jev_api_key')?.toString().trim();
-        let discordWebhook = formData.get('discord_webhook')?.toString().trim();
-        let telegramChatId = formData.get('telegram_chat_id')?.toString().trim();
-
         let dataToUpdate: any = {
             ai_provider: aiProvider,
             ai_modell: aiModell,
@@ -139,33 +137,28 @@ export const actions: Actions = {
             feliratkozott_kategoriak: feliratkozottKategoriak
         };
 
-        // Kulcsok titkosítása mentés előtt
-        if (apiKey === '') dataToUpdate.api_key = null;
-        else if (apiKey && !apiKey.includes('••••')) dataToUpdate.api_key = encrypt(apiKey);
-
-        if (jevApiKey === '') dataToUpdate.jev_api_key = null;
-        else if (jevApiKey && !jevApiKey.includes('••••')) dataToUpdate.jev_api_key = encrypt(jevApiKey);
-
-        if (youtubeApiKey === '') dataToUpdate.youtube_api_key = null;
-        else if (youtubeApiKey && !youtubeApiKey.includes('••••')) dataToUpdate.youtube_api_key = encrypt(youtubeApiKey);
-
-        if (discordWebhook === '') dataToUpdate.discord_webhook = null;
-        else if (discordWebhook && !discordWebhook.includes('••••')) {
-            if (!discordWebhookE(discordWebhook)) {
-                return fail(400, { message: 'Érvénytelen Discord webhook! A címnek így kell kezdődnie: https://discord.com/api/webhooks/' });
+        // Titkos mezők: üresen hagyva a mentett érték marad, kitöltve lecserélődik, törölni csak külön jelzéssel lehet
+        for (const mezo of TITKOS_MEZOK) {
+            const uj = formData.get(mezo)?.toString().trim();
+            if (formData.get(`torles_${mezo}`) === 'true') {
+                dataToUpdate[mezo] = null;
+            } else if (uj) {
+                if (uj.includes('•')) {
+                    return fail(400, { message: 'A megadott érték kitakaró pontokat tartalmaz. Másold be újra a teljes kulcsot.' });
+                }
+                if (mezo === 'discord_webhook' && !discordWebhookE(uj)) {
+                    return fail(400, { message: 'Érvénytelen Discord webhook! A címnek így kell kezdődnie: https://discord.com/api/webhooks/' });
+                }
+                dataToUpdate[mezo] = encrypt(uj);
             }
-            dataToUpdate.discord_webhook = encrypt(discordWebhook);
         }
-
-        if (telegramChatId === '') dataToUpdate.telegram_chat_id = null;
-        else if (telegramChatId && !telegramChatId.includes('••••')) dataToUpdate.telegram_chat_id = encrypt(telegramChatId);
 
         try {
             await prisma.felhasznalok.update({
                 where: { id: userId },
                 data: dataToUpdate
             });
-            return { success: true, message: 'Beállítások és feliratkozások sikeresen mentve!' };
+            return { success: true, message: 'A beállításokat elmentettük.' };
         } catch (error) {
             console.error(error);
             return fail(500, { message: 'Hiba történt a mentés során.' });
@@ -421,44 +414,26 @@ export const actions: Actions = {
         const prisma = services.db;
 
         try {
-            const freshUser = await prisma.felhasznalok.findUnique({ where: { id: user.id } });
+            const freshUser = await prisma.felhasznalok.findUnique({ where: { id: user.id }, select: { preferalt_csatorna: true } });
             const aktualisCsatorna = freshUser?.preferalt_csatorna || 'EMAIL';
 
-            const sajatForras = await prisma.hirForrasok.findFirst({
-                where: { felhasznalo_id: user.id, is_own_source: true }
+            // A teszt nem kapcsolódik hírhez: különben az adott hír valódi riasztását a "már küldtünk" szűrő visszatartaná
+            const sikeres = await services.notify.ertesitesKuldese(user.id, null, {
+                cim: 'Így néz ki egy riasztás',
+                cimke: 'Tesztüzenet',
+                ok: 'Tesztüzenet: a Beállításokban kérted',
+                osszefoglalo: 'Ha ezt látod, az értesítési csatornád működik. Valódi riasztásnál itt a cikk rövid összefoglalója áll.',
+                url: 'https://newstrends.hu'
             });
 
-            const cim = sajatForras ? `[${sajatForras.forras_nev}] Rendszer Teszt` : "🛠️ Rendszer Teszt Riasztás";
-            const url = sajatForras ? sajatForras.forras_url : "https://444.hu";
-
-            // Csak a felhasználó SAJÁT híréhez köthető a teszt (különben idegen hír címe kerülne a naplójába)
-            const utolsoHir = await prisma.hirek.findFirst({ where: { felhasznalo_id: user.id }, orderBy: { id: 'desc' } });
-            const tesztHirId = utolsoHir ? utolsoHir.id : null;
-
-            try {
-                const sikeres = await services.notify.ertesitesKuldese(user.id, tesztHirId, {
-                    cim: cim,
-                    osszefoglalo: "Ez egy automatikus teszt üzenet. A rendszer sikeresen ellenőrizte az értesítési csatorna működését.",
-                    hangulat: "POZITIV",
-                    url: url
-                });
-
-                if (sikeres) {
-                    let csatornaNev = 'a megadott csatornára';
-                    if (aktualisCsatorna === 'DISCORD') csatornaNev = 'a Discordra';
-                    if (aktualisCsatorna === 'EMAIL') csatornaNev = 'e-mailben';
-                    if (aktualisCsatorna === 'TELEGRAM') csatornaNev = 'a Telegramra';
-
-                    return { success: true, message: `Teszt riasztás sikeresen elküldve ${csatornaNev}!` };
-                } else {
-                    return fail(400, { message: 'A küldés nem sikerült. Ellenőrizd a csatorna beállításait!' });
-                }
-            } catch (err) {
-                return { success: true, message: 'Teszt riasztás sikeresen kiküldve!' };
+            if (!sikeres) {
+                return fail(400, { message: 'A tesztüzenet nem ment ki. Az okát az Értesítési napló fülön látod.' });
             }
-
+            const csatornaNevek: Record<string, string> = { DISCORD: 'a Discordra', EMAIL: 'e-mailben', TELEGRAM: 'a Telegramra' };
+            return { success: true, message: `A tesztüzenetet elküldtük ${csatornaNevek[aktualisCsatorna]}.` };
         } catch (error) {
-            return fail(500, { message: 'Hiba a szerver oldalon a teszt során.' });
+            console.error('Hiba a tesztüzenet küldésekor:', error);
+            return fail(500, { message: 'A tesztüzenet küldése szerverhiba miatt nem sikerült.' });
         }
     },
 

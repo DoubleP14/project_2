@@ -1,9 +1,10 @@
 <!-- src/routes/checkout/+page.svelte -->
 <script lang="ts">
     import { Button, Card } from 'flowbite-svelte';
-    import { ShieldCheckSolid, ArrowLeftOutline, CreditCardSolid } from 'flowbite-svelte-icons';
+    import { ShieldCheckSolid, ArrowLeftOutline, CreditCardSolid, CheckCircleSolid } from 'flowbite-svelte-icons';
     import { page } from '$app/stores';
     import { formatDate } from '$lib/utils/format-date';
+    import { megjelenitettCsomag } from '$lib/csomagok';
 
     // "2026. november 23" – a "-ig" toldalékkal: "2026. november 23-ig"
     const datum = (d: Date | string) => formatDate('%Y. $M %d', d);
@@ -19,15 +20,12 @@
     <Card size="md" class="shadow-xl border border-gray-200 dark:border-gray-700 p-6 md:p-8">
         
         <!-- Vissza gomb -->
-        <a href="/settings" class="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors mb-6">
-            <ArrowLeftOutline class="w-4 h-4" /> Vissza a vezérlőpultra
+        <a href="/settings?tab=elofizetes" class="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors mb-6">
+            <ArrowLeftOutline class="w-4 h-4" /> Vissza a csomagokhoz
         </a>
 
         <!-- Csomag részletei -->
         <div class="text-center border-b border-gray-100 dark:border-gray-700 pb-6 mb-6">
-            <span class="text-xs font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/30 px-3 py-1 rounded-full">
-                Biztonságos Fizetés
-            </span>
             <h1 class="text-2xl font-extrabold text-gray-900 dark:text-white mt-3">
                 {data.packageDetails.name}
             </h1>
@@ -55,23 +53,23 @@
 
         {#if $page.url.searchParams.get('canceled')}
             <div class="p-4 mb-6 text-sm text-amber-800 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg">
-                ⚠️ <b>A tranzakció meg lett szakítva.</b> Nem történt levonás. Ha meggondoltad magad, alább újra megpróbálhatod.
+                <b>A fizetés megszakadt, nem történt levonás.</b> Alább újra elindíthatod.
             </div>
         {/if}
 
         <!-- Előnyök emlékeztető -->
         <div class="space-y-3 text-sm text-gray-600 dark:text-gray-300 mb-8 bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl">
             <p class="font-semibold text-gray-900 dark:text-white mb-2">A csomag tartalma:</p>
-            <div class="flex items-center gap-2">✓ Korlátlan RSS és YouTube hírforrás</div>
-            <div class="flex items-center gap-2">✓ Azonnali riasztások (Discord & Telegram)</div>
-            <div class="flex items-center gap-2">✓ Hírérték pontozás és Clickbait Radar</div>
+            {#each megjelenitettCsomag(data.packageDetails.tier).funkciok as funkcio}
+                <div class="flex items-center gap-2"><CheckCircleSolid class="h-4 w-4 shrink-0 text-blue-600" /> {funkcio}</div>
+            {/each}
         </div>
 
         <!-- STRIPE ÁTIRÁNYÍTÓ GOMB -->
         <!-- Nincs use:enhance, így a böngésző natívan el tud navigálni a külső Stripe oldalra -->
         <form method="POST" action="?/processPayment">
             <input type="hidden" name="tier" value={data.packageDetails.tier} />
-            <Button type="submit" color="purple" size="xl" class="w-full text-base font-bold shadow-lg flex items-center justify-center gap-2">
+            <Button type="submit" color="blue" size="xl" class="w-full text-base font-bold flex items-center justify-center gap-2">
                 <CreditCardSolid class="w-5 h-5" />
                 Tovább a biztonságos fizetésre
             </Button>

@@ -185,21 +185,21 @@ export function createAiModule(services: Services) {
 
                     // --- E) PROFI ÉRTESÍTÉSI LOGIKA ---
                     let riasztasOka = "";
-                    let ertesitesCimPrefix = "";
+                    let riasztasCimke = ""; // rövid megnevezés az üzenet tárgyába
 
                     const klaszterCikkek = frissKeszHirek.filter((h: any) => h.cluster_id === clusterId);
                     // Bombahír: ugyanazt az eseményt legalább 3 KÜLÖNBÖZŐ forrás hozta le, és a hír jelentős is
                     const kulonbozoForrasok = kulonbozoForrasokSzama(klaszterCikkek.map((h: any) => h.forras_id));
                     if (bombahirE(kulonbozoForrasok, aiEredmeny.pontszam)) {
-                        riasztasOka = `Bombahír (${kulonbozoForrasok} forrás lehozta)`;
-                        ertesitesCimPrefix = "🔥 BOMBAHÍR:";
+                        riasztasCimke = "Bombahír";
+                        riasztasOka = `Bombahír: ${kulonbozoForrasok} különböző forrás is írt róla`;
                     }
 
                     if (!riasztasOka) {
                         const talalat = kulcsszoTalalat(hir.cim + " " + (aiEredmeny.osszefoglalo || ""), figyeltKulcsszavak);
                         if (talalat) {
-                            riasztasOka = `Kulcsszó találat (${talalat})`;
-                            ertesitesCimPrefix = "🎯 RELEVÁNS TÉMA:";
+                            riasztasCimke = `Kulcsszó: ${talalat}`;
+                            riasztasOka = `Figyelt kulcsszó: ${talalat}`;
                         }
                     }
 
@@ -207,8 +207,8 @@ export function createAiModule(services: Services) {
                     if (!riasztasOka && temakorRiasztasE(aiEredmeny.pontszam)) {
                         const katId = illeszkedoKategoria(aiEredmeny.kulcsszavak, user.feliratkozott_kategoriak);
                         if (katId) {
-                            riasztasOka = `Feliratkozott témakör (${KATEGORIA_SZOTAR[katId].nev})`;
-                            ertesitesCimPrefix = "📌 KIEMELT TÉMA:";
+                            riasztasCimke = KATEGORIA_SZOTAR[katId].nev;
+                            riasztasOka = `Kiemelt hír a figyelt témakörödben: ${KATEGORIA_SZOTAR[katId].nev}`;
                         }
                     }
 
@@ -219,8 +219,8 @@ export function createAiModule(services: Services) {
                                 where: { cluster_id: clusterId, forras: { is_own_source: true } }
                             });
                             if (!vanSajat) {
-                                riasztasOka = "Hiányzó hír (Gap Analízis)";
-                                ertesitesCimPrefix = "🚨 KONKURENCIA ÍRT RÓLA:";
+                                riasztasCimke = "Hiányzó hír";
+                                riasztasOka = "Hiányzó hír: a saját forrásod még nem írt erről az eseményről";
                             }
                         }
                     }
@@ -248,20 +248,23 @@ export function createAiModule(services: Services) {
 
                     if (riasztasOka !== "" && !marKuldtunk) {
                         console.log(`[Riasztás] Ok: ${riasztasOka} -> Értesítés küldése a kiválasztott csatornára...`);
-                        await services.notify.ertesitesKuldese(userId, hir.id, {
-                            cim: `${ertesitesCimPrefix} ${hir.cim}`,
+                        const elkuldve = await services.notify.ertesitesKuldese(userId, hir.id, {
+                            cim: hir.cim,
+                            cimke: riasztasCimke,
+                            ok: riasztasOka,
+                            forras: hir.forras?.forras_nev,
                             osszefoglalo: aiEredmeny.osszefoglalo,
                             hangulat: aiEredmeny.hangulat,
                             url: hir.url,
                             pontszam: aiEredmeny.pontszam 
                         });
 
-                        // Értesítés sikeresen elküldve a felhasználónak
+                        // A sikertelen küldés is naplózódik, de nem "elküldve" jelzéssel
                         await services.db.rendszerNaplo.create({
                             data: { 
                                 felhasznalo_id: userId, 
-                                esemeny_tipus: 'NOTIFICATION_SENT', 
-                                leiras: `Riasztás elküldve (${riasztasOka}): ${hir.cim.substring(0, 50)}...` 
+                                esemeny_tipus: elkuldve ? 'NOTIFICATION_SENT' : 'NOTIFICATION_FAILED', 
+                                leiras: `${elkuldve ? 'Riasztás elküldve' : 'A riasztás küldése nem sikerült'} (${riasztasOka}): ${hir.cim.substring(0, 50)}...` 
                             }
                         });
                     }

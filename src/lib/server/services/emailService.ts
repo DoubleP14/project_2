@@ -43,7 +43,7 @@ export const emailService = {
         const url = `${origin}/fiok-torlese?token=${token}`;
         await levelKuldese({
             to: email,
-            subject: '⚠️ Fiók törlésének megerősítése - News Trends',
+            subject: 'Fiók törlésének megerősítése - News Trends',
             html: gombosEmailSablon(
                 'Fiók törlésének megerősítése',
                 'Kérés érkezett a News Trends fiókod <b>végleges törlésére</b>. A törlés minden adatodat (hírforrások, elemzések, beállítások, API kulcsok) visszavonhatatlanul eltávolítja. Ha valóban törölni szeretnéd, kattints az alábbi gombra, és a megnyíló oldalon erősítsd meg.',
@@ -73,7 +73,7 @@ export const emailService = {
 
         await levelKuldese({
             to: email,
-            subject: '📧 Regisztráció megerősítése - News Trends',
+            subject: 'Regisztráció megerősítése - News Trends',
             html: gombosEmailSablon(
                 'Üdvözlünk a News Trends rendszerében!',
                 'Köszönjük, hogy regisztráltál! A fiókod aktiválásához és a belépéshez kérjük, kattints az alábbi gombra:',
@@ -89,7 +89,7 @@ export const emailService = {
 
         await levelKuldese({
             to: email,
-            subject: '🔑 Jelszó visszaállítása - News Trends',
+            subject: 'Jelszó visszaállítása - News Trends',
             html: gombosEmailSablon(
                 'Jelszó visszaállítása',
                 'Jelszó-visszaállítást kértek a fiókodhoz. Új jelszót az alábbi gombra kattintva állíthatsz be:',
@@ -106,7 +106,7 @@ export const emailService = {
 
         await levelKuldese({
             to: email,
-            subject: `⏳ Hamarosan lejár a ${csomagNev} – News Trends`,
+            subject: `Hamarosan lejár a ${csomagNev} – News Trends`,
             html: gombosEmailSablon(
                 'Hamarosan lejár az előfizetésed',
                 `A(z) <b>${escapeHtml(csomagNev)}</b> előfizetésed <b>${escapeHtml(lejaratSzoveg)}</b>-ig érvényes. Ha szeretnéd tovább használni a prémium funkciókat, hosszabbítsd meg – a hátralévő napjaid nem vesznek el, az új 30 nap a jelenlegi lejárathoz adódik.`,
@@ -140,7 +140,7 @@ export const emailService = {
 
         await levelKuldese({
             to: email,
-            subject: `⚠️ Egy hírforrásod kikapcsolt: ${forrasNev} - News Trends`,
+            subject: `Egy hírforrásod kikapcsolt: ${forrasNev} - News Trends`,
             html: gombosEmailSablon(
                 'Egy hírforrásod automatikusan kikapcsolt',
                 `A(z) <b>${escapeHtml(forrasNev)}</b> hírforrás hosszabb ideje (kb. 1 napja) nem frissíthető, ezért a rendszer kikapcsolta. Utolsó hibaüzenet: <i>${escapeHtml(hibaUzenet.substring(0, 200))}</i>`,

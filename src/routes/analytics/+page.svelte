@@ -1,7 +1,7 @@
 <script lang="ts">
     import { biztonsagosHref } from '$lib/biztonsagosUrl';
     import { Card, Badge, Button, Chart } from 'flowbite-svelte';
-    import { ChartPieSolid, NewspaperSolid, FireSolid, ExclamationCircleSolid, RocketSolid, CogSolid } from 'flowbite-svelte-icons';
+    import { ExclamationCircleSolid } from 'flowbite-svelte-icons';
     import { onMount, onDestroy } from 'svelte';
 
     export let data;
@@ -52,13 +52,6 @@
             themeObserver?.disconnect();
         });
     
-    // Szín meghatározása a globális átlag alapján
-    $: tsSzinSema = (score: number) => {
-        if (score <= 30) return 'text-red-500 dark:text-red-400';
-        if (score <= 70) return 'text-yellow-500 dark:text-yellow-400';
-        return 'text-green-500 dark:text-green-400';
-    };
-
     // --- 1. GRAFIKON: HANGULAT (FÁNK DIAGRAM) ---
     $: donutOptions = {
         series: [data.stat.POZITIV, data.stat.NEGATIV, data.stat.SEMLEGES],
@@ -116,13 +109,8 @@
         dataLabels: {
             enabled: false,
         },
-        legend: {
-            position: 'bottom' as 'bottom',
-            fontFamily: 'Inter, sans-serif',
-            labels: { 
-                colors: '#E5E7EB' 
-            }
-        },
+        // Az ApexCharts jelmagyarázatának szövegét a Flowbite stílusa elrejti, ezért saját készül a diagram alatt
+        legend: { show: false },
         tooltip: { enabled: false },
         states: { hover: { filter: { type: 'none' } } }
     };
@@ -161,9 +149,9 @@
         },
         dataLabels: { enabled: false },
         legend: { show: false },
-        colors: ['#31C48D', '#FACA15', '#F05252'],
+        colors: ['#2563EB', '#93C5FD', '#9CA3AF'], // ugyanaz a logika, mint a Hírek oldalon: kék = kiemelt, szürke = alacsony
         xaxis: {
-            categories: ['Kiemelkedő', 'Normál', 'Alacsony'],
+            categories: ['Kiemelt (71+)', 'Normál (31–70)', 'Alacsony (0–30)'],
             labels: {
                 style: {
                     colors: ['#9CA3AF', '#9CA3AF', '#9CA3AF'], 
@@ -190,9 +178,8 @@
 
 <div class="container mx-auto p-4 mt-8 max-w-5xl">
     <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 class="text-4xl font-extrabold text-gray-900 dark:text-white flex items-center gap-3">
-            <ChartPieSolid class="w-10 h-10 text-blue-600 dark:text-blue-500" />
-            Rendszer Statisztikák
+        <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white">
+            Statisztika
         </h1>
         {#if data.csvExport && data.osszesElemzes > 0}
             <Button href="/api/export/elemzesek" color="alternative" class="shrink-0 font-semibold" data-sveltekit-reload>CSV letöltése</Button>
@@ -201,81 +188,80 @@
 
     {#if data.forrasok.length === 0}
         
-        <Card size="xl" class="text-center shadow-lg dark:bg-gray-800 w-full max-w-none py-16 mt-8 border border-gray-200 dark:border-gray-700">
-            <RocketSolid class="w-24 h-24 mx-auto text-blue-500 mb-6 animate-bounce" />
-            <h2 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-4">Üdv a fedélzeten! 🚀</h2>
-            <p class="text-lg text-gray-500 dark:text-gray-400 mb-8 max-w-2xl mx-auto">
-                Úgy tűnik, még teljesen üres a Vezérlőpultod. Ahhoz, hogy az AI elkezdhessen dolgozni és kielemezze a konkurenciát, először meg kell adnod néhány hírforrást (pl. Telex, IGN, vagy egy YouTube csatorna)!
+        <Card size="xl" class="text-center shadow-sm dark:bg-gray-800 w-full max-w-none py-12 mt-8 border border-gray-200 dark:border-gray-700">
+            <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Még nincs hírforrásod</h2>
+            <p class="text-gray-500 dark:text-gray-400 mb-6 max-w-xl mx-auto">
+                A statisztika a saját forrásaid híreiből készül. Vegyél fel legalább egy hírportált vagy YouTube-csatornát.
             </p>
-            <Button href="/settings" color="blue" size="xl" class="font-bold shadow-md transition-transform hover:scale-105">
-                <CogSolid class="w-5 h-5 mr-2" /> Első hírforrás hozzáadása
-            </Button>
+            <div><Button href="/settings?tab=forrasok" color="blue" class="font-semibold">Forrás hozzáadása</Button></div>
         </Card>
 
     {:else if data.osszesElemzes === 0}
         
-        <Card size="xl" class="text-center shadow-lg dark:bg-gray-800 w-full max-w-none py-16 mt-8 border border-gray-200 dark:border-gray-700">
-            <div class="flex justify-center mb-6">
-                <CogSolid class="w-24 h-24 text-purple-500 animate-[spin_3s_linear_infinite]" />
-            </div>
-            <h2 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-4">A Robotpilóta melegíti a motorokat... ⚙️</h2>
-            <p class="text-lg text-gray-500 dark:text-gray-400 mb-8 max-w-2xl mx-auto">
-                Szuper, már felvettél <b>{data.forrasok.length} db</b> hírforrást! A háttérrendszer (Cron) jelenleg is dolgozik, vagy a következő ütemezett időpontban fogja letölteni és kielemezni a legfrissebb híreket. Nézz vissza egy picit később!
+        <Card size="xl" class="text-center shadow-sm dark:bg-gray-800 w-full max-w-none py-12 mt-8 border border-gray-200 dark:border-gray-700">
+            <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Az első elemzésre várunk</h2>
+            <p class="text-gray-500 dark:text-gray-400 max-w-xl mx-auto">
+                {data.forrasok.length} hírforrást figyelünk. A rendszer óránként gyűjti és elemzi a híreket, ha meg van adva az AI-kulcsod.
             </p>
-            <Button href="/settings" color="alternative" size="lg" class="font-bold border-gray-300 dark:border-gray-600 hover:text-blue-600 transition-colors">
-                Tovább a Beállításokhoz
-            </Button>
         </Card>
 
     {:else}
         
-        <div class="animate-fade-in">
+        <div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                <Card class="text-center shadow-lg dark:bg-gray-800">
-                    <h5 class="text-lg font-bold text-gray-500 dark:text-gray-400 mb-2">AI Által Elemzett Hírek</h5>
-                    <span class="text-5xl font-extrabold text-blue-600 dark:text-blue-400">{data.elemzettDarab}</span>
-                    <p class="text-sm mt-2 text-gray-500">
-                        {data.eloszurtDarab > 0 ? `További ${data.eloszurtDarab} cikket az előszűrő kiszűrt, ezek nem számítanak bele a statisztikába` : 'Mélyrehatóan kielemezve'}
+                <Card class="text-center shadow-sm dark:bg-gray-800">
+                    <h5 class="text-lg font-bold text-gray-500 dark:text-gray-400 mb-2">Elemzett hírek</h5>
+                    <span class="text-5xl font-extrabold text-gray-900 dark:text-white">{data.elemzettDarab}</span>
+                    <p class="text-sm mt-2 text-gray-500 dark:text-gray-400">
+                        {data.eloszurtDarab > 0 ? `További ${data.eloszurtDarab} cikket az előszűrő kiszűrt, ezek nem számítanak bele a statisztikába` : 'Az utolsó 7 nap megőrzött hírei'}
                     </p>
                 </Card>
 
-                <Card class="text-center shadow-lg dark:bg-gray-800">
-                    <h5 class="text-lg font-bold text-gray-500 dark:text-gray-400 mb-2">Átlagos Hírérték</h5>
-                    <span class="text-5xl font-extrabold {tsSzinSema(data.atlagosHirertek)}">{data.atlagosHirertek} <span class="text-2xl">/100</span></span>
-                    <p class="text-sm mt-2 text-gray-500">A te hírfolyamod súlyozott átlaga</p>
+                <Card class="text-center shadow-sm dark:bg-gray-800">
+                    <h5 class="text-lg font-bold text-gray-500 dark:text-gray-400 mb-2">Átlagos hírérték</h5>
+                    <span class="text-5xl font-extrabold text-gray-900 dark:text-white">{data.atlagosHirertek} <span class="text-2xl">/100</span></span>
+                    <p class="text-sm mt-2 text-gray-500 dark:text-gray-400">Az elemzett híreid számtani átlaga</p>
                 </Card>
 
-                <Card class="text-center shadow-lg dark:bg-gray-800">
-                    <h5 class="text-lg font-bold text-gray-500 dark:text-gray-400 mb-2">Saját Hírforrások</h5>
-                    <span class="text-5xl font-extrabold text-indigo-600 dark:text-indigo-400">{data.forrasok.length}</span>
-                    <p class="text-sm mt-2 text-gray-500">Aktív RSS és YouTube csatornák</p>
+                <Card class="text-center shadow-sm dark:bg-gray-800">
+                    <h5 class="text-lg font-bold text-gray-500 dark:text-gray-400 mb-2">Hírforrások</h5>
+                    <span class="text-5xl font-extrabold text-gray-900 dark:text-white">{data.forrasok.length}</span>
+                    <p class="text-sm mt-2 text-gray-500 dark:text-gray-400">RSS- és YouTube-források összesen</p>
                 </Card>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                <Card class="shadow-lg dark:bg-gray-800 w-full max-w-none">
+                <Card class="shadow-sm dark:bg-gray-800 w-full max-w-none">
                     <div class="flex justify-between items-start mb-4">
-                        <h5 class="text-xl font-bold leading-none text-gray-900 dark:text-white pb-2 border-b border-gray-200 dark:border-gray-700 w-full">Hangulati Megoszlás</h5>
+                        <h5 class="text-xl font-bold leading-none text-gray-900 dark:text-white pb-2 border-b border-gray-200 dark:border-gray-700 w-full">Hangulat szerinti megoszlás</h5>
                     </div>
                     <Chart options={donutOptions} />
+                    <ul class="mt-2 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-gray-700 dark:text-gray-300">
+                        {#each donutOptions.labels as nev, i}
+                            <li class="flex items-center gap-2">
+                                <span class="h-3 w-3 rounded-full" style="background-color: {donutOptions.colors[i]}"></span>
+                                {nev}: {donutOptions.series[i]}
+                            </li>
+                        {/each}
+                    </ul>
                 </Card>
 
-                <Card class="shadow-lg dark:bg-gray-800 w-full max-w-none">
+                <Card class="shadow-sm dark:bg-gray-800 w-full max-w-none">
                     <h5 class="text-xl font-bold leading-none text-gray-900 dark:text-white mb-4 pb-2 border-b border-gray-200 dark:border-gray-700 w-full flex items-center gap-2">
-                        <FireSolid class="w-5 h-5 text-orange-500" /> Hírérték és Minőség
+                        Hírérték szerinti megoszlás
                     </h5>
                     <Chart options={barOptions} />
                 </Card>
             </div>
 
-            <Card size="xl" class="shadow-lg dark:bg-gray-800 w-full max-w-none">
+            <Card size="xl" class="shadow-sm dark:bg-gray-800 w-full max-w-none">
                 <h5 class="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                    <NewspaperSolid class="w-5 h-5" /> Aktív Hírforrások terheltsége
+                    Begyűjtött hírek forrásonként
                 </h5>
                 
                 <div class="flex flex-wrap gap-4">
                     {#each data.forrasok as forras}
-                        <div class="flex-1 min-w-[280px] p-4 rounded-lg border {forras.hiba_szamlalo && forras.hiba_szamlalo > 0 ? 'border-yellow-400 dark:border-yellow-600 bg-yellow-50 dark:bg-yellow-900/20' : 'border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900'} flex justify-between items-center transition-all hover:shadow-md">
+                        <div class="flex-1 min-w-[280px] p-4 rounded-lg border {forras.hiba_szamlalo && forras.hiba_szamlalo > 0 ? 'border-yellow-400 dark:border-yellow-600 bg-yellow-50 dark:bg-yellow-900/20' : 'border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900'} flex justify-between items-center">
                             <div>
                                 <div class="flex items-center gap-2">
                                     <p class="font-bold text-gray-900 dark:text-white">{forras.forras_nev || 'Ismeretlen forrás'}</p>
@@ -288,7 +274,7 @@
                                 <a href={biztonsagosHref(forras.forras_url)} target="_blank" rel="noopener noreferrer" class="text-xs text-blue-500 hover:underline break-all">{forras.forras_url}</a>
                             </div>
                             <span class="whitespace-nowrap bg-blue-100 text-blue-800 text-sm font-medium px-2.5 py-0.5 rounded dark:bg-blue-900 dark:text-blue-300 ml-3">
-                                Begyűjtve: {forras._count.hirek}
+                                {forras._count.hirek} hír
                             </span>
                         </div>
                     {/each}
@@ -297,11 +283,3 @@
         </div>
     {/if}
 </div>
-
-<style>
-    .animate-fade-in { animation: fadeIn 0.4s ease-in-out; }
-    @keyframes fadeIn {
-        from { opacity: 0; transform: translateY(10px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-</style>

@@ -3,6 +3,7 @@
     import { Navbar, NavBrand, NavHamburger, NavUl, NavLi, DarkMode, Avatar, Dropdown, DropdownHeader, DropdownItem, DropdownDivider, Badge } from 'flowbite-svelte';
     import { CogSolid, CreditCardSolid, ArrowRightToBracketOutline, ShieldCheckSolid } from 'flowbite-svelte-icons';
     import { page } from '$app/stores';
+    import { megjelenitettCsomag } from '$lib/csomagok';
 
     let { children } = $props();
 
@@ -20,7 +21,7 @@
 </script>
 
 <svelte:head>
-    <meta name="description" content="Automatizált piac- és médiafigyelés mesterséges intelligenciával: objektív összefoglalók, hangulatelemzés, hírérték pontozás és valós idejű riasztások." />
+    <meta name="description" content="Óránkénti hírfigyelés mesterséges intelligenciával: rövid összefoglaló, hangulat és hírérték minden cikkhez, riasztás e-mailben, Discordon vagy Telegramon." />
 </svelte:head>
 
 {#if $page.data.user}
@@ -48,20 +49,20 @@
                 <span class="block text-xs text-gray-500 truncate dark:text-gray-400">
                     {$page.data.user?.email || 'Fiók részletei'}
                 </span>
-                <Badge color="purple" class="mt-2 w-fit">
-                    {$page.data.user?.subscription_tier === 'pro' ? 'Pro Analyst' : ($page.data.user?.subscription_tier === 'enterprise' ? 'Enterprise' : 'Starter')}
+                <Badge color="blue" class="mt-2 w-fit">
+                    {megjelenitettCsomag($page.data.user?.subscription_tier).nev}
                 </Badge>
             </DropdownHeader>
 
             <DropdownItem href="/settings" class="flex items-center gap-2 py-2.5">
-                <CogSolid class="w-4 h-4 text-gray-500" /> Beállítások & Kulcsok
+                <CogSolid class="w-4 h-4 text-gray-500" /> Beállítások
             </DropdownItem>
             <DropdownItem href="/settings?tab=elofizetes" class="flex items-center gap-2 py-2.5">
                 <CreditCardSolid class="w-4 h-4 text-gray-500" /> Előfizetés kezelése
             </DropdownItem>
             {#if $page.data.user?.role === 'admin'}
                 <DropdownItem href="/admin" class="flex items-center gap-2 py-2.5">
-                    <ShieldCheckSolid class="w-4 h-4 text-indigo-500" /> Admin központ
+                    <ShieldCheckSolid class="w-4 h-4 text-gray-500" /> Admin
                 </DropdownItem>
             {/if}
 
@@ -88,18 +89,18 @@
 {:else}
 <!-- VENDÉG (PUBLIKUS) FEJLÉC -->
 <header class="fixed inset-x-0 top-0 z-50 border-b border-slate-200/70 bg-white/80 backdrop-blur-md">
-    <nav class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        <a href="/" class="text-xl font-extrabold tracking-tight text-slate-900">
+    <nav class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6 lg:px-8">
+        <a href="/" class="whitespace-nowrap text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
             News <span class="text-blue-600">Trends</span>
         </a>
         <div class="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
-            <a href="/#features" class="hover:text-slate-900">Funkciók</a>
+            <a href="/#riasztasok" class="hover:text-slate-900">Riasztások</a>
             <a href="/#how" class="hover:text-slate-900">Hogyan működik?</a>
             <a href="/#pricing" class="hover:text-slate-900">Árazás</a>
         </div>
-        <div class="flex items-center gap-2 sm:gap-3">
-            <a href="/login" class="rounded-md px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 {$page.url.pathname === '/login' ? 'bg-slate-100' : ''}">
-                Bejelentkezés
+        <div class="flex items-center gap-1 sm:gap-3">
+            <a href="/login" class="rounded-md px-2 py-2 text-sm font-semibold text-slate-700 sm:px-3 hover:bg-slate-100 {$page.url.pathname === '/login' ? 'bg-slate-100' : ''}">
+                <span class="sm:hidden">Belépés</span><span class="hidden sm:inline">Bejelentkezés</span>
             </a>
             <a href="/register" class="rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500">
                 Regisztráció
@@ -116,7 +117,7 @@
 <!-- LÁBLÉC -->
 <footer class="border-t border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
     <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 pt-6 text-sm text-gray-500 dark:text-gray-400 sm:flex-row sm:px-6 lg:px-8">
-        <p>© {new Date().getFullYear()} News Trends · Hírtrend-elemző és Értesítő Rendszer</p>
+        <p>© {new Date().getFullYear()} News Trends, hírtrend-elemző és értesítő rendszer</p>
         <div class="flex items-center gap-5">
             {#if !$page.data.user}
                 <a href="/#pricing" class="hover:text-gray-900 dark:hover:text-white">Árazás</a>

@@ -189,8 +189,8 @@
 
                             <TableBodyCell>
                                 <div class="flex flex-col gap-1 text-xs text-gray-500">
-                                    <span title="Figyelt Hírforrások száma">🌐 Források: <b>{user._count.hir_forrasok}</b></span>
-                                    <span title="Kielemezett Hírek száma">📰 Hírek: <b>{user._count.hirek}</b></span>
+                                    <span title="Figyelt Hírforrások száma">Források: <b>{user._count.hir_forrasok}</b></span>
+                                    <span title="Kielemezett Hírek száma">Hírek: <b>{user._count.hirek}</b></span>
                                 </div>
                             </TableBodyCell>
 

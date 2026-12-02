@@ -2,10 +2,12 @@
     import { enhance } from '$app/forms'; 
     import { page } from '$app/stores'; 
     import { Card, Input, Label, Button, Alert, Select, Toggle, Badge, Modal, Tabs, TabItem, Table, TableBody, TableBodyCell, TableBodyRow, TableHead, TableHeadCell, Checkbox, Textarea } from 'flowbite-svelte';
-    import { InfoCircleSolid, LockSolid, BellSolid, GlobeSolid, EditOutline, TrashBinOutline, UserCircleSolid, AdjustmentsVerticalSolid, CreditCardSolid, CheckCircleSolid, CloseCircleSolid, ExclamationCircleOutline } from 'flowbite-svelte-icons';
+    import { InfoCircleSolid, LockSolid, BellSolid, GlobeSolid, EditOutline, TrashBinOutline, UserCircleSolid, AdjustmentsVerticalSolid, CreditCardSolid, CheckCircleSolid, CloseCircleSolid, ExclamationCircleOutline, CloseOutline } from 'flowbite-svelte-icons';
     import { formatDate } from '$lib/utils/format-date';
     import { ALAPERTELMEZETT_MODELLEK } from '$lib/aiModellek';
-    import { hatralevoNapok } from '$lib/csomagok';
+    import { CSOMAG_LISTA, hatralevoNapok, megjelenitettCsomag } from '$lib/csomagok';
+    import { KATEGORIA_SZOTAR } from '$lib/kategoriak';
+    import TitkosMezo from '$lib/components/TitkosMezo.svelte';
     import { biztonsagosHref } from '$lib/biztonsagosUrl';
     import { ALAP_SZEMPONTOK, MAX_SZEMPONT_HOSSZ, SZEMPONT_SABLONOK } from '$lib/hirertekSzempontok';
 
@@ -43,14 +45,10 @@
         { value: 'TELEGRAM', name: 'Telegram Bot' }
     ];
 
-    // Riasztási Kategóriák
-    const elerhetoKategoriak = [
-        { id: 'politika', nev: '🏛️ Politika & Belföld' },
-        { id: 'gazdasag', nev: '💼 Gazdaság' },
-        { id: 'kulfold', nev: '🌍 Külföld' },
-        { id: 'tech', nev: '💻 Tech & Tudomány' },
-        { id: 'sport', nev: '⚽ Sport' }
-    ];
+    const csatornaNevek: Record<string, string> = { EMAIL: 'E-mail', DISCORD: 'Discord', TELEGRAM: 'Telegram' };
+
+    // Riasztási témakörök (ugyanaz a szótár, amelyet a szerver is használ)
+    const elerhetoKategoriak = Object.entries(KATEGORIA_SZOTAR).map(([id, { nev }]) => ({ id, nev }));
 
     let sourceTypes = [
         { value: 'RSS', name: 'Hagyományos Weboldal (RSS)' },
@@ -59,6 +57,12 @@
 
     let selectedProvider = data.felhasznalo?.ai_provider || 'GROQ';
     let selectedChannel = data.felhasznalo?.preferalt_csatorna || 'EMAIL';
+    // A tesztüzenet mindig a MENTETT csatornára megy
+    $: mentettCsatorna = data.felhasznalo?.preferalt_csatorna || 'EMAIL';
+    $: csomag = megjelenitettCsomag(data.felhasznalo?.subscription_tier);
+
+    // Sikeres mentések száma: a titkos mezők ettől ürülnek ki
+    let mentesek = 0;
     
     let selectedKategoriak: string[] = data.felhasznalo?.feliratkozott_kategoriak || [];
     
@@ -75,7 +79,7 @@
     $: egyediSzempontok = egysegesit(mentettSzempontok) !== egysegesit(ALAP_SZEMPONTOK);
     $: szempontValtozott = egysegesit(szempontok) !== egysegesit(mentettSzempontok);
     $: szempontTulHosszu = egysegesit(szempontok).length > MAX_SZEMPONT_HOSSZ;
-    $: vanJevKulcs = !!data.felhasznalo?.jev_api_key;
+    $: vanJevKulcs = data.beallitva.jev_api_key;
 
     let editModalOpen = false;
     let editingSource: any = null;
@@ -114,11 +118,9 @@
 <div class="container mx-auto p-4 mt-8 max-w-4xl">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
         <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white flex items-center gap-3">
-            Vezérlőpult & Beállítások
+            Beállítások
         </h1>
-        <Badge color={data.felhasznalo?.subscription_tier === 'pro' ? 'purple' : data.felhasznalo?.subscription_tier === 'enterprise' ? 'indigo' : 'dark'} large class="px-4 py-2 text-sm font-bold uppercase tracking-wide">
-            Csomag: {data.felhasznalo?.subscription_tier || 'starter'}
-        </Badge>
+        <Badge color={csomag.tier === 'starter' ? 'dark' : 'blue'} large class="px-4 py-2 text-sm font-semibold">Csomag: {csomag.nev}</Badge>
     </div>
 
 
@@ -135,37 +137,33 @@
             <div slot="title" class="flex items-center gap-2"><UserCircleSolid size="sm"/> AI & Riasztások</div>
             <Card size="xl" class="shadow-lg dark:bg-gray-800 w-full max-w-none mt-4">
                 
-                <form method="POST" action="?/saveSettings" use:enhance class="space-y-8">
+                <form method="POST" action="?/saveSettings" class="space-y-8" use:enhance={() => async ({ result, update }) => {
+                    await update({ reset: false });
+                    if (result.type === 'success') mentesek += 1;
+                }}>
                     <div>
-                        <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Mesterséges Intelligencia és API Kulcsok</h3>
+                        <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-2">AI-szolgáltató és kulcsok</h3>
                         <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                            Válaszd ki a preferált AI modellt és add meg a saját kulcsodat a rendszerhez (BYOK). Saját AI API kulcs nélkül a rendszer nem végez hírelemzést.
+                            A híreket a saját AI-kulcsoddal elemezzük, kulcs nélkül nincs elemzés. A kulcsokat titkosítva tároljuk, és mentés után nem jelenítjük meg újra.
                         </p>
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                             <div>
-                                <Label for="ai_provider" class="mb-2">AI Szolgáltató</Label>
+                                <Label for="ai_provider" class="mb-2">AI-szolgáltató</Label>
                                 <Select id="ai_provider" name="ai_provider" items={aiProviders} bind:value={selectedProvider} />
                             </div>
-                            <div>
-                                <Label for="api_key" class="mb-2 flex items-center gap-2">
-                                    <LockSolid class="w-4 h-4 text-gray-500" /> AI API Kulcs <span class="text-red-500 text-xs font-semibold">(kötelező az elemzéshez)</span>
-                                </Label>
-                                <Input
-                                    type="text"
-                                    id="api_key"
-                                    name="api_key"
-                                    placeholder="Illeszd be a választott AI szolgáltató API kulcsát"
-                                    value={data.felhasznalo?.api_key ?? ''}
-                                />
+                            <TitkosMezo nev="api_key" cimke="AI API kulcs" beallitva={data.beallitva.api_key} {mentesek} placeholder="Illeszd be a kulcsot" megjegyzes="kötelező az elemzéshez">
                                 <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
                                     Kulcsot itt kérhetsz:
                                     <a href={kulcsIgenylesLinkek[selectedProvider]} target="_blank" rel="noopener noreferrer" class="font-medium text-blue-600 hover:underline dark:text-blue-400">{kulcsIgenylesLinkek[selectedProvider]?.replace('https://', '')}</a>
                                 </p>
-                            </div>
+                                {#if data.beallitva.api_key && selectedProvider !== (data.felhasznalo?.ai_provider || 'GROQ')}
+                                    <p class="mt-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">Szolgáltatót váltasz: add meg az új szolgáltató kulcsát is.</p>
+                                {/if}
+                            </TitkosMezo>
 
                             <div class="md:col-span-2">
-                                <Label for="ai_modell" class="mb-2">AI Modell <span class="text-xs font-normal text-gray-500">(opcionális)</span></Label>
+                                <Label for="ai_modell" class="mb-2">AI-modell <span class="text-xs font-normal text-gray-500">(opcionális)</span></Label>
                                 <Input
                                     type="text"
                                     id="ai_modell"
@@ -179,16 +177,7 @@
                             </div>
 
                             <div class="md:col-span-2">
-                                <Label for="jev_api_key" class="mb-2 flex items-center gap-2">
-                                    <LockSolid class="w-4 h-4 text-gray-500" /> Jev API Kulcs – előszűrés <span class="text-xs font-normal text-gray-500">(opcionális)</span>
-                                </Label>
-                                <Input
-                                    type="text"
-                                    id="jev_api_key"
-                                    name="jev_api_key"
-                                    placeholder="Hagyd üresen, ha nem szeretnél előszűrést"
-                                    value={data.felhasznalo?.jev_api_key ?? ''}
-                                />
+                                <TitkosMezo nev="jev_api_key" cimke="Jev API kulcs az előszűréshez" beallitva={data.beallitva.jev_api_key} {mentesek} placeholder="Hagyd üresen, ha nem szeretnél előszűrést" megjegyzes="opcionális" />
                                 <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
                                     A TypeSafe Jev modellje előre kiszűri a nagyon alacsony hírértékű cikkeket (pl. bulvár, recept, programajánló), így ezekre nem fogy az AI szolgáltatód kerete. A figyelt kulcsszavakat tartalmazó cikkeket sosem szűri ki.
                                     Kulcsot itt kérhetsz: <a href="https://console.typesafe.ai/" target="_blank" rel="noopener noreferrer" class="font-medium text-blue-600 hover:underline dark:text-blue-400">console.typesafe.ai</a>
@@ -196,38 +185,28 @@
                             </div>
 
                             <div class="md:col-span-2 mt-2">
-                                <Label for="youtube_api_key" class="mb-2 flex items-center gap-2">
-                                    <LockSolid class="w-4 h-4 text-gray-500" /> YouTube API Kulcs
-                                </Label>
-                                <Input 
-                                    type="text" 
-                                    id="youtube_api_key" 
-                                    name="youtube_api_key" 
-                                    placeholder="Enyém használata... Írd felül újak mentéséhez" 
-                                    value={data.felhasznalo?.youtube_api_key ?? ''} 
-                                />
+                                <TitkosMezo nev="youtube_api_key" cimke="YouTube API kulcs" beallitva={data.beallitva.youtube_api_key} {mentesek} placeholder="Saját kulcs megadása" megjegyzes="opcionális">
+                                    <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Csak YouTube-forrásokhoz kell. Üresen hagyva a rendszer közös kulcsát használjuk, ha elérhető.</p>
+                                </TitkosMezo>
                             </div>
                         </div>
                     </div>
 
                     <div class="border-t border-gray-200 dark:border-gray-700 pt-6">
                         <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
-                            <BellSolid class="w-5 h-5 text-indigo-500" /> Riasztási Beállítások
+                            <BellSolid class="w-5 h-5 text-blue-600" /> Riasztások
                         </h3>
                         <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                            Hogyan szóljon a rendszer, ha fontos hírt talál a konkurenciánál?
+                            Hol szóljunk, ha a figyelt kulcsszavaidról vagy témaköreidről hír jelenik meg?
                         </p>
 
                         <div class="mb-4">
-                            <Label for="preferalt_csatorna" class="mb-2">Elsődleges Értesítési Csatorna</Label>
+                            <Label for="preferalt_csatorna" class="mb-2">Értesítési csatorna</Label>
                             <Select id="preferalt_csatorna" name="preferalt_csatorna" items={notificationChannels} bind:value={selectedChannel} />
                         </div>
 
                         <div class="animate-fade-in {selectedChannel !== 'DISCORD' ? 'hidden' : ''}">
-                            <Label for="discord_webhook" class="mb-2 flex items-center gap-2">
-                                <LockSolid class="w-4 h-4 text-gray-500" /> Discord Webhook URL
-                            </Label>
-                            <Input type="text" id="discord_webhook" name="discord_webhook" placeholder="https://discord.com/api/webhooks/..." value={data.felhasznalo?.discord_webhook ?? ''} />
+                            <TitkosMezo nev="discord_webhook" cimke="Discord webhook címe" beallitva={data.beallitva.discord_webhook} {mentesek} placeholder="https://discord.com/api/webhooks/..." />
                             <ol class="mt-3 list-decimal space-y-1 pl-5 text-sm text-gray-500 dark:text-gray-400">
                                 <li>A Discord szervereden nyisd meg a kívánt csatorna beállításait (fogaskerék ikon).</li>
                                 <li><b>Integrációk → Webhookok → Új webhook</b>.</li>
@@ -236,10 +215,7 @@
                         </div>
 
                         <div class="animate-fade-in {selectedChannel !== 'TELEGRAM' ? 'hidden' : ''}">
-                            <Label for="telegram_chat_id" class="mb-2 flex items-center gap-2">
-                                <LockSolid class="w-4 h-4 text-gray-500" /> Telegram Chat ID
-                            </Label>
-                            <Input type="text" id="telegram_chat_id" name="telegram_chat_id" placeholder="pl. 123456789" value={data.felhasznalo?.telegram_chat_id ?? ''} />
+                            <TitkosMezo nev="telegram_chat_id" cimke="Telegram Chat ID" beallitva={data.beallitva.telegram_chat_id} {mentesek} placeholder="pl. 123456789" />
                             <ol class="mt-3 list-decimal space-y-1 pl-5 text-sm text-gray-500 dark:text-gray-400">
                                 <li>
                                     Nyisd meg a botunkat: <a href="https://t.me/{TELEGRAM_BOT}" target="_blank" rel="noopener noreferrer" class="font-medium text-blue-600 hover:underline dark:text-blue-400">@{TELEGRAM_BOT}</a>,
@@ -249,7 +225,7 @@
                                     A saját Chat ID-dat a <a href="https://t.me/userinfobot" target="_blank" rel="noopener noreferrer" class="font-medium text-blue-600 hover:underline dark:text-blue-400">@userinfobot</a>
                                     adja meg: írj neki bármit, és válaszul elküldi az <b>Id</b> számot.
                                 </li>
-                                <li>Másold be ide a számot, mentsd el a beállításokat, majd próbáld ki a <b>Riasztás Tesztelése</b> gombbal.</li>
+                                <li>Másold be ide a számot, mentsd el a beállításokat, majd próbáld ki a <b>Tesztüzenet küldése</b> gombbal.</li>
                             </ol>
                         </div>
 
@@ -260,19 +236,19 @@
                         </div>
                         
                         <div class="mt-8 bg-gray-50 dark:bg-gray-900/50 p-5 rounded-xl border border-gray-200 dark:border-gray-700">
-                            <Label class="mb-3 font-bold text-gray-900 dark:text-white text-base">Értesítési Témakörök (Miről kérsz riasztást?)</Label>
-                            <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Válaszd ki azokat a témákat, amikről értesítést szeretnél kapni. Témakör alapján csak a kiemelt hírértékű (71+ pontos), kritikus hírekről küldünk riasztást.</p>
+                            <Label class="mb-3 font-bold text-gray-900 dark:text-white text-base">Figyelt témakörök</Label>
+                            <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">A bejelölt témakörökből csak a kiemelt, legalább 71 pontos hírekről küldünk riasztást.</p>
                             
                             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                                 {#each elerhetoKategoriak as kat}
-                                    <Checkbox name="feliratkozott_kategoriak" value={kat.id} bind:group={selectedKategoriak} class="p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg shadow-sm hover:bg-blue-50 dark:hover:bg-gray-700 cursor-pointer transition-colors">
+                                    <Checkbox name="feliratkozott_kategoriak" value={kat.id} bind:group={selectedKategoriak} class="p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-blue-50 dark:hover:bg-gray-700 cursor-pointer">
                                         <span class="font-medium text-gray-900 dark:text-white ml-2">{kat.nev}</span>
                                     </Checkbox>
                                 {/each}
                             </div>
                             {#if selectedKategoriak.length === 0}
                                 <p class="text-xs text-amber-600 dark:text-amber-400 mt-3 font-medium flex items-center gap-1">
-                                    <ExclamationCircleOutline class="w-4 h-4"/> Nincs kiválasztott témakör. Riasztást csak az egyedi kulcsszavaid, a bombahírek és a gap analízis alapján kapsz.
+                                    <ExclamationCircleOutline class="w-4 h-4"/> Nincs kiválasztott témakör. Riasztást csak a kulcsszavaid, a bombahírek és a hiányzó hírek alapján kapsz.
                                 </p>
                             {/if}
                         </div>
@@ -280,7 +256,7 @@
 
                     <div class="pt-4">
                         <Button type="submit" color="blue" class="px-8 font-bold">
-                            Beállítások Mentése
+                            Beállítások mentése
                         </Button>
                     </div>
                 </form>
@@ -289,7 +265,7 @@
 
                 <div class="p-5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
                     <div class="flex flex-wrap items-center gap-2 mb-2">
-                        <Label for="hirertek_szempontok" class="font-bold text-gray-900 dark:text-white text-base">Hírérték-szempontok (AI prompt)</Label>
+                        <Label for="hirertek_szempontok" class="font-bold text-gray-900 dark:text-white text-base">Hírérték-szempontok (AI-prompt)</Label>
                         {#if egyediSzempontok}<Badge color="purple">Egyedi</Badge>{:else}<Badge color="dark">Alapértelmezett</Badge>{/if}
                     </div>
                     <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
@@ -350,14 +326,14 @@
 
                 <hr class="my-8 border-gray-200 dark:border-gray-700" />
 
-                <div class="bg-indigo-50 dark:bg-indigo-900/20 p-5 rounded-xl border border-indigo-100 dark:border-indigo-800">
-                    <Label class="mb-2 font-bold text-gray-900 dark:text-white text-base">Egyedi Riasztási Kulcsszavak</Label>
+                <div class="bg-gray-50 dark:bg-gray-900/50 p-5 rounded-xl border border-gray-200 dark:border-gray-700">
+                    <Label class="mb-2 font-bold text-gray-900 dark:text-white text-base">Figyelt kulcsszavak</Label>
                     <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                        Adj meg specifikus szavakat (pl. cégnevek, személyek). A robot azonnal értesít, ha ezek felbukkannak a médiában!
+                        Például cégnév, termék vagy személy neve. Ha egy új hír címében vagy összefoglalójában szerepel, riasztást küldünk.
                     </p>
                     
                     <form method="POST" action="?/addKeyword" use:enhance class="flex gap-2 mb-4 max-w-lg">
-                        <Input name="kulcsszo" placeholder="Pl. OTP, választás, adó..." required />
+                        <Input name="kulcsszo" placeholder="Pl. cégnév, választás, adó" required />
                         <Button type="submit" color="blue">Hozzáadás</Button>
                     </form>
 
@@ -367,27 +343,27 @@
                                 <input type="hidden" name="id" value={k.id} />
                                 <button type="submit" class="border-none bg-transparent p-0 m-0 outline-none">
                                     <Badge color="blue" class="cursor-pointer hover:bg-blue-200 dark:hover:bg-blue-900 transition-colors px-3 py-1.5 text-sm font-medium">
-                                        {k.kulcsszo} <span class="ml-2 font-bold text-red-500 hover:text-red-700">✕</span>
+                                        {k.kulcsszo} <CloseOutline class="ml-1.5 h-3 w-3" /><span class="sr-only">kulcsszó törlése</span>
                                     </Badge>
                                 </button>
                             </form>
                         {:else}
-                            <span class="text-sm text-gray-500 dark:text-gray-400 italic">Még nincsenek egyedi riasztási szavaid.</span>
+                            <span class="text-sm text-gray-500 dark:text-gray-400 italic">Még nincs figyelt kulcsszavad.</span>
                         {/each}
                     </div>
                 </div>
                 
-                <div class="mt-6 pt-6 border-t border-gray-100 dark:border-gray-700/50 flex flex-wrap gap-4">
+                <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700 flex flex-wrap items-center gap-4">
                     <form method="POST" action="?/testNotification" use:enhance class="inline">
-                        <Button type="submit" color="alternative" class="flex items-center justify-center gap-2 font-semibold">
-                            <BellSolid class="w-4 h-4 text-green-500" />
-                            {#if selectedChannel === 'DISCORD'}
-                                Teszt Discordra
-                            {:else}
-                                Riasztás Tesztelése
-                            {/if}
+                        <Button type="submit" color="alternative" class="flex items-center justify-center gap-2 font-semibold" disabled={selectedChannel !== mentettCsatorna}>
+                            <BellSolid class="w-4 h-4" /> Tesztüzenet küldése
                         </Button>
                     </form>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                        {selectedChannel !== mentettCsatorna
+                            ? 'Csatornát váltottál: előbb mentsd el a beállításokat.'
+                            : `A mentett csatornádra megy: ${csatornaNevek[mentettCsatorna]}.`}
+                    </p>
                 </div>
             </Card>
         </TabItem>
@@ -396,13 +372,13 @@
             <div slot="title" class="flex items-center gap-2"><AdjustmentsVerticalSolid size="sm"/> Hírforrások ({data.forrasok?.length || 0})</div>
             <div class="mt-4 space-y-6">
                 <h3 class="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                    <GlobeSolid class="w-5 h-5 text-green-500" /> Figyelt Hírforrások listája
+                    <GlobeSolid class="w-5 h-5 text-blue-600" /> Figyelt hírforrások
                 </h3>
                 
                 {#if data.forrasok && data.forrasok.length > 0}
                     <div class="grid grid-cols-1 gap-4">
                         {#each [...data.forrasok].sort((a, b) => (b.is_own_source ? 1 : 0) - (a.is_own_source ? 1 : 0)) as forras}
-                            <div class="flex flex-col p-4 bg-white dark:bg-gray-800 rounded-xl border {forras.is_own_source ? 'border-green-500 ring-1 ring-green-500/50' : 'border-gray-200 dark:border-gray-700'} shadow-sm hover:shadow-md transition-all {!forras.aktiv ? 'opacity-50 grayscale-[30%]' : ''}">
+                            <div class="flex flex-col p-4 bg-white dark:bg-gray-800 rounded-xl border {forras.is_own_source ? 'border-green-500 ring-1 ring-green-500/50' : 'border-gray-200 dark:border-gray-700'} {!forras.aktiv ? 'opacity-50 grayscale-[30%]' : ''}">
                                 <!-- Telefonon egymás alá kerül a leírás és a kezelőgombok, így a név és a hibaüzenet kifér -->
                                 <div class="flex flex-col gap-3 w-full sm:flex-row sm:items-center sm:justify-between">
                                     <div class="min-w-0 flex-1">
@@ -473,76 +449,78 @@
                     <p class="text-sm text-gray-500 dark:text-gray-400 italic mb-8 bg-gray-50 dark:bg-gray-800 p-4 rounded-xl text-center border border-dashed border-gray-300">Még nem adtál hozzá hírforrást.</p>
                 {/if}
 
-                <form method="POST" action="?/addSource" use:enhance class="bg-gray-50 dark:bg-gray-900 p-6 rounded-xl border border-gray-200 dark:border-gray-700 shadow-inner">
+                <form method="POST" action="?/addSource" use:enhance class="bg-gray-50 dark:bg-gray-900 p-6 rounded-xl border border-gray-200 dark:border-gray-700">
                     <h4 class="font-semibold text-lg text-gray-900 dark:text-white mb-5">Új forrás hozzáadása</h4>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
                         <div class="md:col-span-2">
-                            <Label for="tipus" class="mb-2 font-medium">Forrás Típusa</Label>
+                            <Label for="tipus" class="mb-2 font-medium">Forrás típusa</Label>
                             <Select id="tipus" name="tipus" items={sourceTypes} bind:value={selectedSourceType} />
                         </div>
                         <div>
-                            <Label for="forras_nev" class="mb-2 font-medium">Forrás Neve</Label>
-                            <Input type="text" id="forras_nev" name="forras_nev" required placeholder="Pl. Telex" />
+                            <Label for="forras_nev" class="mb-2 font-medium">Forrás neve</Label>
+                            <Input type="text" id="forras_nev" name="forras_nev" required placeholder="Pl. Példa Hírportál" />
                         </div>
                         <div>
                             <Label for="forras_url" class="mb-2 font-medium">URL</Label>
-                            <Input type="text" id="forras_url" name="forras_url" required placeholder="https://... vagy @csatorna" />
+                            <Input type="text" id="forras_url" name="forras_url" required placeholder="https://pelda.hu vagy @csatorna" />
                         </div>
                         {#if selectedSourceType === 'RSS'}
                             <div class="md:col-span-2 animate-fade-in">
                                 <Label for="rss_url" class="mb-2 font-medium">RSS link (ha üres, automatikusan keressük)</Label>
-                                <Input type="url" id="rss_url" name="rss_url" placeholder="https://telex.hu/rss" />
+                                <Input type="url" id="rss_url" name="rss_url" placeholder="https://pelda.hu/rss" />
                                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Ha üresen hagyod, a weboldal címéből automatikusan megkeressük. Mentéskor ellenőrizzük, hogy olvasható-e.</p>
                             </div>
                         {/if}
                         <div class="md:col-span-2 animate-fade-in">
-                            <Label for="szuro_kifejezesek" class="mb-2 font-medium">Szűrendő szlogenek (Opcionális, vesszővel elválasztva)</Label>
+                            <Label for="szuro_kifejezesek" class="mb-2 font-medium">Levágandó szövegrészek (opcionális, vesszővel elválasztva)</Label>
                             <Input id="szuro_kifejezesek" name="szuro_kifejezesek" placeholder="pl.: Iratkozz fel, Támogasd te is" />
                         </div>
                         <div class="md:col-span-2 mt-2 bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700">
                             <Toggle bind:checked={isOwnSourceChecked} color="green" class="font-medium text-gray-900 dark:text-gray-300">
-                                Ez az én SAJÁT forrásom (Ezzel akarom összehasonlítani a konkurenciát)
+                                Ez a saját forrásom, ezzel hasonlítsuk össze a többit
                             </Toggle>
                             <input type="hidden" name="is_own_source" value={isOwnSourceChecked} />
                             <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{GAP_MAGYARAZAT}</p>
                         </div>
                     </div>
-                    <Button type="submit" color="green" class="w-full sm:w-auto px-6 font-bold">+ Hozzáadás a listához</Button>
+                    <Button type="submit" color="blue" class="w-full sm:w-auto px-6 font-bold">Forrás hozzáadása</Button>
                 </form>
             </div>
         </TabItem>
 
         <TabItem>
-            <div slot="title" class="flex items-center gap-2"><BellSolid size="sm"/> Értesítési Napló</div>
+            <div slot="title" class="flex items-center gap-2"><BellSolid size="sm"/> Értesítési napló</div>
             <div class="mt-4 bg-white dark:bg-gray-800 rounded-xl shadow border border-gray-100 dark:border-gray-700 overflow-hidden">
                 <Table hoverable>
                     <TableHead class="bg-gray-50 dark:bg-gray-700">
                         <TableHeadCell>Időpont</TableHeadCell>
-                        <TableHeadCell>Hír Címe</TableHeadCell>
+                        <TableHeadCell>Hír és a riasztás oka</TableHeadCell>
                         <TableHeadCell>Csatorna</TableHeadCell>
                         <TableHeadCell>Kézbesítés</TableHeadCell>
                     </TableHead>
                     <TableBody>
                         {#each data.ertesitesek as log}
                             <TableBodyRow>
-                                <TableBodyCell class="text-xs text-gray-500">
-                                    {log.elkuldve_ekkor ? formatDate('%Y. $m %d. %H:%I:%S', log.elkuldve_ekkor) : 'Most'}
+                                <TableBodyCell class="text-xs text-gray-500 align-top">
+                                    {log.elkuldve_ekkor ? formatDate('%Y. $m %d. %H:%I', log.elkuldve_ekkor) : ''}
                                 </TableBodyCell>
-                                <TableBodyCell class="font-medium max-w-xs truncate" title={log.hir?.cim}>
-                                    {log.hir?.cim || 'Rendszer Teszt Üzenet'}
+                                <TableBodyCell class="min-w-[16rem] whitespace-normal align-top">
+                                    <p class="font-medium">{log.cim ?? 'Tesztüzenet'}</p>
+                                    {#if log.ok && log.cim}<p class="mt-1 text-xs font-normal text-gray-500 dark:text-gray-400">{log.ok}</p>{/if}
+                                    {#if log.hiba}<p class="mt-1 text-xs font-normal text-red-600 dark:text-red-400">{log.hiba}</p>{/if}
                                 </TableBodyCell>
-                                <TableBodyCell><Badge color="dark">{log.csatorna}</Badge></TableBodyCell>
-                                <TableBodyCell>
-                                    {#if log.sikeres}
-                                        <Badge color="green" class="flex items-center gap-1 w-fit"><CheckCircleSolid class="w-3 h-3"/> Sikeres</Badge>
+                                <TableBodyCell class="align-top">{csatornaNevek[log.csatorna ?? ''] ?? '–'}</TableBodyCell>
+                                <TableBodyCell class="align-top">
+                                    {#if !log.hiba}
+                                        <Badge color="green" class="flex items-center gap-1 w-fit"><CheckCircleSolid class="w-3 h-3"/> Elküldve</Badge>
                                     {:else}
-                                        <Badge color="red" class="flex items-center gap-1 w-fit"><CloseCircleSolid class="w-3 h-3"/> Hiba</Badge>
+                                        <Badge color="red" class="flex items-center gap-1 w-fit"><CloseCircleSolid class="w-3 h-3"/> Sikertelen</Badge>
                                     {/if}
                                 </TableBodyCell>
                             </TableBodyRow>
                         {:else}
                             <TableBodyRow>
-                                <TableBodyCell colspan={4} class="text-center py-8 text-gray-400 italic">Nincsenek még kiküldött értesítések.</TableBodyCell>
+                                <TableBodyCell colspan={4} class="text-center py-8 text-gray-400 italic">Még nem küldtünk riasztást. Az elsőt akkor kapod, amikor egy hír megfelel a beállításaidnak.</TableBodyCell>
                             </TableBodyRow>
                         {/each}
                     </TableBody>
@@ -551,68 +529,42 @@
         </TabItem>
 
         <TabItem open={isElofizetesTab}>
-            <div slot="title" class="flex items-center gap-2"><CreditCardSolid size="sm"/> Előfizetés (Csomagok)</div>
+            <div slot="title" class="flex items-center gap-2"><CreditCardSolid size="sm"/> Előfizetés</div>
             
             <div class="mt-6 text-center max-w-xl mx-auto mb-10">
-                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Emeld Új Szintre a Hírelemzést!</h2>
-                <p class="text-sm text-gray-500 mt-2">Itt választhatsz a különböző kvóták és prémium mesterséges intelligencia modellek között.</p>
+                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Csomagok</h2>
+                <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">Az AI-elemzés minden csomagban a saját kulcsoddal fut. A csomagok a források számában, az értesítési csatornákban és az exportban térnek el.</p>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-                <Card class="flex flex-col justify-between shadow border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 {data.felhasznalo?.subscription_tier === 'starter' || !data.felhasznalo?.subscription_tier ? 'ring-2 ring-blue-500' : ''}">
-                    <div>
-                        <h3 class="text-xl font-bold mb-2 text-gray-900 dark:text-white">Starter</h3>
-                        <div class="flex items-baseline text-gray-900 dark:text-white mb-6">
-                            <span class="text-3xl font-extrabold">0 Ft</span>
-                            <span class="text-sm text-gray-500 ml-1">/30 nap</span>
+                {#each CSOMAG_LISTA as c}
+                    <Card class="flex flex-col justify-between dark:bg-gray-800 {c.tier === csomag.tier ? 'ring-2 ring-blue-600' : ''}">
+                        <div>
+                            <div class="mb-2 flex items-center justify-between gap-2">
+                                <h3 class="text-xl font-bold text-gray-900 dark:text-white">{c.nev}</h3>
+                                {#if c.tier === csomag.tier}<Badge color="blue">Aktív</Badge>{/if}
+                            </div>
+                            <div class="flex items-baseline text-gray-900 dark:text-white mb-6">
+                                <span class="text-3xl font-extrabold">{c.ar.toLocaleString('hu-HU')} Ft</span>
+                                <span class="text-sm text-gray-500 dark:text-gray-400 ml-1">/ 30 nap</span>
+                            </div>
+                            <ul class="space-y-3 text-sm text-gray-600 dark:text-gray-300 mb-6">
+                                {#each c.funkciok as funkcio}
+                                    <li class="flex items-start gap-2"><CheckCircleSolid class="mt-0.5 w-4 h-4 shrink-0 text-blue-600"/> {funkcio}</li>
+                                {/each}
+                            </ul>
                         </div>
-                        <ul class="space-y-3 text-sm text-gray-600 dark:text-gray-300 mb-6">
-                            <li class="flex items-center gap-2"><CheckCircleSolid class="w-4 h-4 text-blue-500"/> Max 3 aktív hírforrás</li>
-                            <li class="flex items-center gap-2"><CheckCircleSolid class="w-4 h-4 text-blue-500"/> Csak RSS alapú feldolgozás</li>
-                            <li class="flex items-center gap-2"><CheckCircleSolid class="w-4 h-4 text-blue-500"/> Azonnali e-mail riasztások</li>
-                        </ul>
-                    </div>
-                    <Button color="alternative" class="w-full font-medium" disabled={data.felhasznalo?.subscription_tier === 'starter' || !data.felhasznalo?.subscription_tier}>
-                        {data.felhasznalo?.subscription_tier === 'starter' || !data.felhasznalo?.subscription_tier ? 'Aktív Csomag' : 'Kiválasztás'}
-                    </Button>
-                </Card>
-
-                <Card class="flex flex-col justify-between shadow-xl border border-purple-200 dark:border-purple-900 relative bg-gradient-to-b from-purple-50/50 to-white dark:from-gray-800 dark:to-gray-800 ring-2 ring-purple-600">
-                    <Badge color="purple" class="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 font-bold text-xs uppercase tracking-wider shadow">Legnépszerűbb</Badge>
-                    <div>
-                        <h3 class="text-xl font-bold mb-2 text-purple-700 dark:text-purple-400">Pro Analyst</h3>
-                        <div class="flex items-baseline text-gray-900 dark:text-white mb-6">
-                            <span class="text-3xl font-extrabold">2.990 Ft</span>
-                            <span class="text-sm text-gray-500 ml-1">/30 nap</span>
-                        </div>
-                        <ul class="space-y-3 text-sm text-gray-700 dark:text-gray-200 mb-6 font-medium">
-                            <li class="flex items-center gap-2"><CheckCircleSolid class="w-4 h-4 text-purple-600"/> Végtelen hírforrás (RSS + YT)</li>
-                            <li class="flex items-center gap-2"><CheckCircleSolid class="w-4 h-4 text-purple-600"/> Azonnali Discord & Telegram botok</li>
-                            <li class="flex items-center gap-2"><CheckCircleSolid class="w-4 h-4 text-purple-600"/> Hírérték pontozás és Clickbait Radar</li>
-                        </ul>
-                    </div>
-                    <Button href="/checkout?tier=pro" color="purple" class="w-full text-base font-bold shadow-md">
-                        {data.felhasznalo?.subscription_tier === 'pro' ? 'Hosszabbítás +30 nap' : data.felhasznalo?.subscription_tier === 'enterprise' ? 'Váltás Pro csomagra' : 'Előfizetés indítása'}
-                    </Button>
-                </Card>
-
-                <Card class="flex flex-col justify-between shadow border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 {data.felhasznalo?.subscription_tier === 'enterprise' ? 'ring-2 ring-blue-500' : ''}">
-                    <div>
-                        <h3 class="text-xl font-bold mb-2 text-gray-900 dark:text-white">Enterprise</h3>
-                        <div class="flex items-baseline text-gray-900 dark:text-white mb-6">
-                            <span class="text-3xl font-extrabold">9.990 Ft</span>
-                            <span class="text-sm text-gray-500 ml-1">/30 nap</span>
-                        </div>
-                        <ul class="space-y-3 text-sm text-gray-600 dark:text-gray-300 mb-6">
-                            <li class="flex items-center gap-2"><CheckCircleSolid class="w-4 h-4 text-gray-400"/> Minden Pro Analyst funkció</li>
-                            <li class="flex items-center gap-2"><CheckCircleSolid class="w-4 h-4 text-gray-400"/> CSV adatexport a hírekről és elemzésekről</li>
-                            <li class="flex items-center gap-2"><CheckCircleSolid class="w-4 h-4 text-gray-400"/> API hozzáférés és PDF export (tervezett)</li>
-                        </ul>
-                    </div>
-                    <Button href="/checkout?tier=enterprise" color="dark" class="w-full">
-                        {data.felhasznalo?.subscription_tier === 'enterprise' ? 'Hosszabbítás +30 nap' : data.felhasznalo?.subscription_tier === 'pro' ? 'Váltás Enterprise csomagra' : 'Céges csatlakozás'}
-                    </Button>
-                </Card>
+                        {#if c.tier === 'starter'}
+                            <p class="text-sm text-gray-500 dark:text-gray-400">
+                                {csomag.tier === 'starter' ? 'Jelenleg ezt használod.' : 'A fizetős csomag lejártakor erre váltasz vissza.'}
+                            </p>
+                        {:else}
+                            <Button href="/checkout?tier={c.tier}" color={c.tier === csomag.tier ? 'blue' : 'alternative'} class="w-full font-semibold">
+                                {c.tier === csomag.tier ? 'Hosszabbítás +30 nap' : `Váltás ${c.nev} csomagra`}
+                            </Button>
+                        {/if}
+                    </Card>
+                {/each}
             </div>
 
             <!-- ELŐFIZETÉS ÁLLAPOTA (előre fizetett, automatikus megújítás nélkül) -->

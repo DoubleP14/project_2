@@ -1,3 +1,13 @@
 @import "tailwindcss/base";
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
+
+
+/* A helykitöltő szöveg legyen halványabb a beírtnál, különben kitöltöttnek látszik a mező */
+@layer base {
+  input::placeholder,
+  textarea::placeholder {
+    @apply text-gray-500 dark:text-gray-400;
+    opacity: 1;
+  }
+}

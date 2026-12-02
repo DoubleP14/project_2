@@ -94,10 +94,8 @@ export function createHirGyujtoModule(services: Services) {
                     
                     // Alapértelmezett vágópontok
                     let vagasiPontok = [
-                        '🟪 Közös veled', 
                         'Közös veled', 
                         'Támogasd te is', 
-                        'Partizán Alapítvány', 
                         'Iratkozz fel', 
                         'Kövess minket'
                     ];

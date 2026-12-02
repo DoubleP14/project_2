@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvExportEngedelyezett, hatralevoNapok, ujLejaratSzamitasa } from './csomagok';
+import { csvExportEngedelyezett, hatralevoNapok, megjelenitettCsomag, ujLejaratSzamitasa } from './csomagok';
 
 const NAP = 24 * 60 * 60 * 1000;
 const most = new Date('2026-06-01T12:00:00Z');
@@ -53,5 +53,17 @@ describe('CSV export jogosultság', () => {
         expect(csvExportEngedelyezett({ subscription_tier: 'enterprise', role: 'user' })).toBe(true);
         expect(csvExportEngedelyezett({ subscription_tier: 'starter', role: 'admin' })).toBe(true);
         expect(csvExportEngedelyezett({ subscription_tier: 'pro', role: 'user' })).toBe(false);
+    });
+});
+
+describe('megjelenített csomag', () => {
+    it.each([
+        ['alap', 'Starter'],
+        ['starter', 'Starter'],
+        [null, 'Starter'],
+        ['pro', 'Pro Analyst'],
+        ['enterprise', 'Enterprise']
+    ])('%s: %s', (tier, nev) => {
+        expect(megjelenitettCsomag(tier).nev).toBe(nev);
     });
 });

@@ -156,6 +156,7 @@ model Ertesitesek {
   felhasznalo_id   Int
   hir_id           Int?
   csatorna         ErtesitesTipus? 
+  ok               String?         // A riasztás oka (pl. "Figyelt kulcsszó: ..."), az Értesítési napló ezt mutatja
   uzenet           String?         @db.Text
   sikeres          Boolean         @default(true)
   elkuldve_ekkor   DateTime?       @default(now())
