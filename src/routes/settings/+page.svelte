@@ -179,7 +179,7 @@
                             <div class="md:col-span-2">
                                 <TitkosMezo nev="jev_api_key" cimke="Jev API kulcs az előszűréshez" beallitva={data.beallitva.jev_api_key} {mentesek} placeholder="Hagyd üresen, ha nem szeretnél előszűrést" megjegyzes="opcionális" />
                                 <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                                    A TypeSafe Jev modellje előre kiszűri a nagyon alacsony hírértékű cikkeket (pl. bulvár, recept, programajánló), így ezekre nem fogy az AI szolgáltatód kerete. A figyelt kulcsszavakat tartalmazó cikkeket sosem szűri ki.
+                                    A TypeSafe Jev modellje előre kiszűri a nagyon alacsony hírértékű cikkeket (pl. bulvár, recept, programajánló), így ezekre nem fogy az AI szolgáltatód kerete. A figyelt kulcsszavakat tartalmazó cikkeket sosem szűri ki. Egyedi hírérték-szempontoknál szünetel.
                                     Kulcsot itt kérhetsz: <a href="https://console.typesafe.ai/" target="_blank" rel="noopener noreferrer" class="font-medium text-blue-600 hover:underline dark:text-blue-400">console.typesafe.ai</a>
                                 </p>
                             </div>
@@ -301,9 +301,9 @@
                             {#if szempontValtozott}<span class="text-amber-600 dark:text-amber-400 font-medium">Nem mentett módosítás</span>{/if}
                         </div>
 
-                        {#if vanJevKulcs && (egyediSzempontok || egysegesit(szempontok) !== egysegesit(ALAP_SZEMPONTOK))}
-                            <p class="mt-3 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 p-3 rounded-lg">
-                                Be van kapcsolva a Jev előszűrés. Az előszűrő nem látja ezeket a szempontokat, és üzleti nézőpontból szűr, így például a játékipari hírek egy része az AI-elemzés előtt kieshet. Egyedi nézőpontnál érdemes kikapcsolni (töröld a Jev kulcsot).
+                        {#if vanJevKulcs && egysegesit(szempontok) !== egysegesit(ALAP_SZEMPONTOK)}
+                            <p class="mt-3 text-xs text-blue-800 dark:text-blue-300 bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg">
+                                Egyedi szempontoknál a Jev előszűrés szünetel, mert az üzleti nézőpontból szűr. A kulcsod megmarad, és az alapértelmezett szempontokkal újra működik. Addig minden új cikk az AI-szolgáltatódhoz megy, így több fogy a keretedből.
                             </p>
                         {/if}
 

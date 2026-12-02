@@ -4,6 +4,7 @@ import { decrypt } from '../crypto';
 import { KATEGORIA_SZOTAR, illeszkedoKategoria } from '$lib/kategoriak';
 import { modellValasztas } from '$lib/aiModellek';
 import { bombahirE, ELOSZURES_MODELL, kulcsszoTalalat, kulonbozoForrasokSzama, temakorRiasztasE } from '$lib/hirSzabalyok';
+import { egyediSzempontokE } from '$lib/hirertekSzempontok';
 import { createJevEloszuro } from '../services/jevService';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -97,7 +98,9 @@ export function createAiModule(services: Services) {
             })) > 0;
 
             // Opcionális Jev előszűrő (a felhasználó saját kulcsával); hiba esetén az adott futásra kikapcsol
-            const jevKulcs = user.jev_api_key ? decrypt(user.jev_api_key) : '';
+            // A Jev kérdése fixen üzleti szemléletű, ezért egyedi hírérték-szempontoknál szünetel: különben kiszűrné
+            // azokat a cikkeket, amelyek a felhasználó nézőpontjából fontosak (pl. játékipari hírek)
+            const jevKulcs = user.jev_api_key && !egyediSzempontokE(user.hirertek_szempontok) ? decrypt(user.jev_api_key) : '';
             let jevEloszuro = jevKulcs ? createJevEloszuro(jevKulcs) : null;
 
             // --- 4. FELDOLGOZÁS ---

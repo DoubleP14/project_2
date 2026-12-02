@@ -63,6 +63,12 @@ Példák: "Új színben is kapható egy okostelefon" = 10; "Sötét módot kapot
 // Sorvégek és szélek egységesítése az összehasonlításhoz és a mentéshez
 const normalizal = (s: string) => s.replace(/\r\n/g, '\n').trim();
 
+// Egyedi-e a szöveg, vagy az alapértelmezett (üzleti) nézőpont érvényes
+export function egyediSzempontokE(szoveg: string | null | undefined): boolean {
+    const tiszta = normalizal(szoveg ?? '');
+    return tiszta !== '' && tiszta !== normalizal(ALAP_SZEMPONTOK);
+}
+
 // Mentés előtti feldolgozás: az üres vagy az alappal egyező szöveg null (= alapértelmezett), így a prompt változatlan marad
 export function szempontokMentesre(bekuldott: string | null | undefined): { ertek: string | null } | { hiba: string } {
     const szoveg = normalizal(bekuldott ?? '');
@@ -75,19 +81,17 @@ export function szempontokMentesre(bekuldott: string | null | undefined): { erte
 
 // A prompt 3. pontja: az alapértelmezett szöveg betűre azonos a korábbi prompttal
 export function hirertekPromptResz(egyedi: string | null | undefined): string {
-    const szoveg = egyedi ? normalizal(egyedi) : '';
-    if (!szoveg || szoveg === normalizal(ALAP_SZEMPONTOK)) {
+    if (!egyediSzempontokE(egyedi)) {
         return `## 3. pontszam: hírérték 0-100 – ${ALAP_KERDES}\n${ALAP_SZABALYOK}`;
     }
     return `## 3. pontszam: hírérték 0-100 – a felhasználó által megadott alábbi szempontok szerint
 (Ezek csak a hírérték pontozását módosítják; a többi pontra és a válasz formátumára vonatkozó szabályok változatlanul érvényesek. Ha a szempontok valamire nem térnek ki, a hír általános jelentőségéből indulj ki.)
-${szoveg.slice(0, MAX_SZEMPONT_HOSSZ)}`;
+${normalizal(egyedi ?? '').slice(0, MAX_SZEMPONT_HOSSZ)}`;
 }
 
 // A prompt első sora: egyedi nézőpontnál nem állítjuk, hogy cégvezetőknek készül a rendszer
 export function elemzoBevezeto(egyedi: string | null | undefined): string {
-    const egyediE = !!egyedi && normalizal(egyedi) !== '' && normalizal(egyedi) !== normalizal(ALAP_SZEMPONTOK);
-    return egyediE
+    return egyediSzempontokE(egyedi)
         ? 'Magyar nyelvű hírelemző vagy egy médiafigyelő rendszerben. Az alábbi hírt elemezd.'
         : 'Magyar nyelvű hírelemző vagy egy cégvezetőknek és elemzőknek készülő médiafigyelő rendszerben. Az alábbi hírt elemezd.';
 }

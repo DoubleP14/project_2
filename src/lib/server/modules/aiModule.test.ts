@@ -5,6 +5,7 @@ vi.mock('../crypto', () => ({ decrypt: (s: string) => s }));
 const jevHivas = vi.hoisted(() => vi.fn());
 vi.mock('../services/jevService', () => ({ createJevEloszuro: () => jevHivas }));
 
+import { ALAP_SZEMPONTOK } from '$lib/hirertekSzempontok';
 import { createAiModule } from './aiModule';
 
 type Beallitas = {
@@ -122,6 +123,20 @@ describe('Jev előszűrés', () => {
         const { services, futtat } = tesztkornyezet({ user: jevesUser });
         expect((await futtat()).eloszurt).toBe(1);
         expect(services.ai.hirElemzese).not.toHaveBeenCalled();
+    });
+
+    it('egyedi hírérték-szempontoknál szünetel, minden cikk az LLM-hez megy', async () => {
+        jevHivas.mockResolvedValue({ szurendo: true, hirertek: 10, clickbait: 0, tokenek: 5 });
+        const { services, futtat } = tesztkornyezet({ user: { ...jevesUser, hirertek_szempontok: 'Egy játékos szemszögéből pontozz.' } });
+        expect(await futtat()).toMatchObject({ sikeres: 1, eloszurt: 0 });
+        expect(jevHivas).not.toHaveBeenCalled();
+        expect(services.ai.hirElemzese.mock.calls[0][5]).toBe('Egy játékos szemszögéből pontozz.');
+    });
+
+    it('az alapértelmezett szempontoknál továbbra is szűr', async () => {
+        jevHivas.mockResolvedValue({ szurendo: true, hirertek: 10, clickbait: 0, tokenek: 5 });
+        const { futtat } = tesztkornyezet({ user: { ...jevesUser, hirertek_szempontok: ALAP_SZEMPONTOK } });
+        expect((await futtat()).eloszurt).toBe(1);
     });
 
     it('figyelt kulcsszót tartalmazó cikket nem szűr ki', async () => {
