@@ -65,6 +65,10 @@
     let mentesek = 0;
     
     let selectedKategoriak: string[] = data.felhasznalo?.feliratkozott_kategoriak || [];
+    // A Flowbite Checkbox önállóan nem támogatja a bind:group-ot (figyelmen kívül hagyja), ezért kézzel kezeljük
+    const temakorValtas = (id: string) => {
+        selectedKategoriak = selectedKategoriak.includes(id) ? selectedKategoriak.filter((k) => k !== id) : [...selectedKategoriak, id];
+    };
     
     let selectedSourceType = 'RSS'; 
     let isOwnSourceChecked = false;
@@ -241,7 +245,7 @@
                             
                             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                                 {#each elerhetoKategoriak as kat}
-                                    <Checkbox name="feliratkozott_kategoriak" value={kat.id} bind:group={selectedKategoriak} class="p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-blue-50 dark:hover:bg-gray-700 cursor-pointer">
+                                    <Checkbox name="feliratkozott_kategoriak" value={kat.id} checked={selectedKategoriak.includes(kat.id)} on:change={() => temakorValtas(kat.id)} class="p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-blue-50 dark:hover:bg-gray-700 cursor-pointer">
                                         <span class="font-medium text-gray-900 dark:text-white ml-2">{kat.nev}</span>
                                     </Checkbox>
                                 {/each}
