@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { discordRiasztas, emailRiasztas, ertekelesSzoveg, kezbesitesiHiba, telegramRiasztas, type RiasztasAdatok } from './ertesitesSablon';
+import { discordRiasztas, emailRiasztas, ertekelesSzoveg, kezbesitesiHiba, naploCim, telegramRiasztas, type RiasztasAdatok } from './ertesitesSablon';
 
 const alap: RiasztasAdatok = {
     cim: 'Új gyár épül',
@@ -64,6 +64,13 @@ describe('értékelés szövege', () => {
         expect(ertekelesSzoveg({ ...alap, pontszam: undefined, hangulat: undefined })).toBe('');
         expect(emailRiasztas({ ...alap, pontszam: undefined }).html).not.toContain('/100');
     });
+});
+
+it('a törölt hír riasztása nem látszik tesztüzenetnek a naplóban', () => {
+    expect(naploCim('Cím', 'Figyelt kulcsszó: x')).toBe('Cím');
+    expect(naploCim(null, 'Tesztüzenet: a Beállításokban kérted')).toBe('Tesztüzenet');
+    expect(naploCim(null, 'Figyelt kulcsszó: x')).toContain('törlődött');
+    expect(naploCim(null, null)).toContain('törlődött');
 });
 
 describe('a naplóban megjelenő hibaszöveg', () => {

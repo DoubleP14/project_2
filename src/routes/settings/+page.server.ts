@@ -11,7 +11,7 @@ import { csatornaLetoltese, rssFelderites } from '$lib/server/rssLetolto';
 import { torlesLinkKuldese } from '$lib/server/fiokTorles';
 import { httpUrlE, discordWebhookE } from '$lib/biztonsagosUrl';
 import { szempontokMentesre } from '$lib/hirertekSzempontok';
-import { kezbesitesiHiba } from '$lib/server/ertesitesSablon';
+import { kezbesitesiHiba, naploCim } from '$lib/server/ertesitesSablon';
 
 // A titkosítva tárolt mezők: a böngésző csak azt tudja meg, hogy be vannak-e állítva
 const TITKOS_MEZOK = ['api_key', 'jev_api_key', 'youtube_api_key', 'discord_webhook', 'telegram_chat_id'] as const;
@@ -92,7 +92,7 @@ export const load: PageServerLoad = async ({ locals }) => {
         forrasok: forrasok,
         ertesitesek: ertesitesek.map((e: typeof ertesitesek[number]) => ({
             id: e.id,
-            cim: e.hir?.cim ?? null,
+            cim: naploCim(e.hir?.cim, e.ok),
             csatorna: e.csatorna,
             ok: e.ok,
             hiba: e.sikeres ? null : kezbesitesiHiba(e.uzenet),

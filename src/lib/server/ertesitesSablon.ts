@@ -107,6 +107,13 @@ export function telegramRiasztas(a: RiasztasAdatok): string {
         .join('\n\n');
 }
 
+// A napló sorának címe. A riasztás túléli a hírt: 7 nap után a hír törlődik, a naplóbejegyzés megmarad,
+// ezért a hír hiánya önmagában nem jelent tesztüzenetet.
+export function naploCim(hirCim: string | null | undefined, ok: string | null | undefined): string {
+    if (hirCim) return hirCim;
+    return ok?.startsWith('Tesztüzenet') ? 'Tesztüzenet' : 'A hír már törlődött (7 napig őrizzük meg)';
+}
+
 // A naplóban tárolt hibaszöveg felhasználónak megjeleníthető változata. A régebbi bejegyzésekben a szolgáltató
 // nyers hibaüzenete is benne van (ez belső adatot, pl. e-mail címet tartalmazhat), ezért azt nem adjuk ki.
 export function kezbesitesiHiba(uzenet: string | null | undefined): string {

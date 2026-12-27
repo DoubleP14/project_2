@@ -4,6 +4,7 @@ import { z } from 'zod';
 // Relatív útvonal kiterjesztéssel: a kiértékelő eszköz ezt a fájlt sima Node-dal is betölti, ahol a $lib nem létezik
 import { angolSzovegE } from '../../nyelvFelismeres.ts';
 import { elemzoBevezeto, hirertekPromptResz } from '../../hirertekSzempontok.ts';
+import { percenkentiKorlattal } from './aiKorlat.ts';
 
 // ==========================================
 // ZOD TYPE-SAFE SÉMA AZ AI VÁLASZOKHOZ
@@ -149,13 +150,14 @@ export function createAiService(fallbackApiKey?: string) {
         const gondolkodoModell = provider === 'GROQ' && modell.startsWith('openai/gpt-oss');
         // Alacsony temperature: tényszerűbb, következetesebb válaszok. Csak ott küldjük, ahol biztosan támogatott.
         const alacsonyTemperature = provider === 'GROQ' || (provider === 'OPENAI' && modell.startsWith('gpt-4'));
-        const response = await openai.chat.completions.create({
+        // Percenkénti token-korlátnál (pl. a Groq ingyenes kerete) megvárjuk a feltöltődést, különben futásonként csak 3-4 cikk készülne el
+        const response = await percenkentiKorlattal(() => openai.chat.completions.create({
             model: modell,
             messages: [{ role: 'user', content: prompt }],
             ...(jsonValasz ? { response_format: { type: 'json_object' as const } } : {}),
             ...(gondolkodoModell ? { reasoning_effort: jsonValasz ? ('medium' as const) : ('low' as const) } : {}),
             ...(alacsonyTemperature ? { temperature: 0.2 } : {})
-        });
+        }));
         return response.choices[0]?.message?.content ?? '';
     };
 

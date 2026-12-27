@@ -505,8 +505,8 @@
                                     {log.elkuldve_ekkor ? formatDate('%Y. $m %d. %H:%I', log.elkuldve_ekkor) : ''}
                                 </TableBodyCell>
                                 <TableBodyCell class="min-w-[16rem] whitespace-normal align-top">
-                                    <p class="font-medium">{log.cim ?? 'Tesztüzenet'}</p>
-                                    {#if log.ok && log.cim}<p class="mt-1 text-xs font-normal text-gray-500 dark:text-gray-400">{log.ok}</p>{/if}
+                                    <p class="font-medium">{log.cim}</p>
+                                    {#if log.ok}<p class="mt-1 text-xs font-normal text-gray-500 dark:text-gray-400">{log.ok}</p>{/if}
                                     {#if log.hiba}<p class="mt-1 text-xs font-normal text-red-600 dark:text-red-400">{log.hiba}</p>{/if}
                                 </TableBodyCell>
                                 <TableBodyCell class="align-top">{csatornaNevek[log.csatorna ?? ''] ?? '–'}</TableBodyCell>
