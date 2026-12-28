@@ -54,6 +54,31 @@ export async function felhasznaloTorlesTokennel(token: string | null | undefined
     });
 }
 
+// Ennyi idő után törlődik az a fiók, amelynek az e-mail címét nem erősítették meg
+export const MEGEROSITETLEN_FIOK_NAPOK = 7;
+
+// A soha meg nem erősített regisztrációk törlése: ezekkel nem lehet belépni, viszont egy személyes adatot (e-mail cím)
+// tárolnak, és lefoglalják a címet a valódi tulajdonosa elől. Visszatérési érték: a törölt fiókok száma.
+export async function megerositetlenFiokokTorlese(most: Date = new Date()): Promise<number> {
+    // Egyetlen törlő utasítás: aki közben megerősítette a címét, arra a feltétel már nem teljesül
+    const { count } = await services.db.felhasznalok.deleteMany({
+        where: {
+            email_verified: false,
+            regisztracio_datuma: { lt: new Date(most.getTime() - MEGEROSITETLEN_FIOK_NAPOK * 24 * 60 * 60 * 1000) },
+            // Ha nemrég új megerősítő levelet kért, a link lejártáig megvárjuk
+            OR: [{ verification_lejarat: null }, { verification_lejarat: { lt: most } }],
+            // Óvatosság: használt, fizetett, Google-lel összekötött vagy admin fiókhoz akkor sem nyúlunk, ha a jelölése hibás
+            google_id: null,
+            utolso_fizetes_session: null,
+            elofizetes_lejarat: null,
+            NOT: { role: 'admin' },
+            hir_forrasok: { none: {} },
+            hirek: { none: {} }
+        }
+    });
+    return count;
+}
+
 // Egy tranzakcióban törlünk MINDEN személyes adatot (vagy semmit):
 // - a felhasználó hírei (az AI elemzések kaszkádolva törlődnek)
 // - a rendszernapló bejegyzései (pl. e-mail címet tartalmazó belépési naplók)

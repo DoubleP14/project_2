@@ -1,7 +1,7 @@
 <script lang="ts">
     // ─── ADATKEZELŐ ADATAI ───
     import { ADATKEZELO } from '$lib/adatkezelo';
-    const HATALYOS = '2026. november 4.';
+    const HATALYOS = '2026. december 28.';
 
     const tartalom = [
         { id: 'adatkezelo', cim: '1. Az adatkezelő' },
@@ -147,6 +147,7 @@
                 <h2 id="megorzes">5. Megőrzési idők</h2>
                 <ul class="mt-3 list-disc space-y-2 pl-5">
                     <li><strong>Fiókadatok, beállítások, naplók:</strong> a fiók törléséig.</li>
+                    <li><strong>Meg nem erősített regisztráció:</strong> ha az e-mail címet nem erősítik meg, a fiók 7 nap után automatikusan törlődik.</li>
                     <li><strong>Begyűjtött hírek és AI elemzések:</strong> 7 nap, utána automatikusan, véglegesen törlődnek.</li>
                     <li><strong>Munkamenet süti:</strong> 24 óra, illetve kijelentkezésig.</li>
                     <li><strong>Számlák:</strong> a számviteli törvény alapján 8 évig, a Számlázz.hu rendszerében.</li>

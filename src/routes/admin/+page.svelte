@@ -168,6 +168,7 @@
                                             {user.username}
                                             {#if user.role === 'admin'}<Badge color="purple">Admin</Badge>{/if}
                                             {#if user.googleOsszekapcsolva}<Badge color="blue">Google</Badge>{/if}
+                                            {#if !user.email_verified && user.role !== 'admin'}<Badge color="yellow" title="Az e-mail címét még nem erősítette meg, ezért nem tud belépni. 7 nap után a rendszer törli.">Nincs megerősítve</Badge>{/if}
                                         </div>
                                         <p class="text-sm text-gray-500">{user.email}</p>
                                     </div>

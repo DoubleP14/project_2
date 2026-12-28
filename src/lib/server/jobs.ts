@@ -3,6 +3,7 @@
 // így a két belépési pont pontosan ugyanazt a logikát futtatja.
 import { modules, services } from './index';
 import { emailService } from './services/emailService';
+import { MEGEROSITETLEN_FIOK_NAPOK, megerositetlenFiokokTorlese } from './fiokTorles';
 import { FIZETOS_CSOMAGOK, type FizetosCsomag } from '$lib/csomagok';
 import { formatDate } from '$lib/utils/format-date';
 
@@ -117,6 +118,17 @@ export const jobs = {
                 leiras: `Takarítás lefutott (${inditoja}). ${torolt} db ${napokKuszobe} napnál régebbi hír VÉGLEGESEN törölve.`
             }
         });
+        return torolt;
+    },
+
+    // A 7 napja meg nem erősített regisztrációk törlése (a napló nem tartalmaz személyes adatot)
+    megerositetlenFiokokTorlese: async () => {
+        const torolt = await megerositetlenFiokokTorlese();
+        if (torolt > 0) {
+            await services.db.rendszerNaplo.create({
+                data: { esemeny_tipus: 'SYSTEM_CLEANUP', leiras: `${torolt} db, ${MEGEROSITETLEN_FIOK_NAPOK} napja meg nem erősített regisztráció törölve.` }
+            });
+        }
         return torolt;
     }
 };

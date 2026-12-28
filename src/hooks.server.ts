@@ -21,7 +21,6 @@ if (!(globalThis as any).__robotPilotaInditva) {
         await jobs.teljesFrissites('CRON');
     });
 
-    // VÉGLEGES TAKARÍTÓ (Fut minden hajnal 3:00-kor)
     // ELŐFIZETÉSEK (Fut minden hajnal 2:00-kor): lejárati emlékeztetők és lejárt csomagok visszaváltása
     cron.schedule('0 2 * * *', async () => {
         try {
@@ -31,12 +30,18 @@ if (!(globalThis as any).__robotPilotaInditva) {
         }
     });
 
+    // TAKARÍTÓ (Fut minden hajnal 3:00-kor): régi hírek és meg nem erősített regisztrációk törlése
     cron.schedule('0 3 * * *', async () => {
         console.log('\n[CRON] Éjszakai adatbázis takarítás (Hard Delete) indul...');
         try {
             await jobs.regiHirekTorlese('CRON');
         } catch (error) {
             console.error('[CRON] Hiba a végleges törlés során:', error);
+        }
+        try {
+            await jobs.megerositetlenFiokokTorlese();
+        } catch (error) {
+            console.error('[CRON] Hiba a meg nem erősített fiókok törlése során:', error);
         }
     });
 

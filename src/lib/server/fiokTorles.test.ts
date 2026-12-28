@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const db = vi.hoisted(() => ({
-    felhasznalok: { update: vi.fn(), findFirst: vi.fn(), delete: vi.fn() },
+    felhasznalok: { update: vi.fn(), findFirst: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
     hirek: { deleteMany: vi.fn() },
     rendszerNaplo: { deleteMany: vi.fn(), create: vi.fn() },
     $transaction: vi.fn()
@@ -11,7 +11,7 @@ vi.mock('$lib/server', () => ({ services: { db } }));
 vi.mock('$lib/server/services/emailService', () => ({ emailService: email }));
 vi.mock('$lib/server/services/loggerService', () => ({ logger: { info: vi.fn() } }));
 
-import { felhasznaloTorlesTokennel, fiokVeglegesTorlese, reszlegesEmail, TORLES_ERVENYESSEG_PERC, tokenHash, torlesLinkKuldese } from './fiokTorles';
+import { felhasznaloTorlesTokennel, fiokVeglegesTorlese, megerositetlenFiokokTorlese, reszlegesEmail, TORLES_ERVENYESSEG_PERC, tokenHash, torlesLinkKuldese } from './fiokTorles';
 
 const most = new Date('2026-06-01T12:00:00Z');
 const user = (lejarat: Date | null = null) => ({ id: 7, email: 'teszt@example.test', fiok_torles_lejarat: lejarat });
@@ -73,6 +73,26 @@ describe('végleges törlés', () => {
         expect(db.rendszerNaplo.deleteMany).toHaveBeenCalledWith({ where: { felhasznalo_id: 7 } });
         expect(db.felhasznalok.delete).toHaveBeenCalledWith({ where: { id: 7 } });
         expect(db.rendszerNaplo.create.mock.calls[0][0].data).not.toHaveProperty('felhasznalo_id');
+    });
+});
+
+describe('meg nem erősített fiókok törlése', () => {
+    it('csak a 7 napnál régebbi, lejárt linkű, soha nem használt fiókokat törli', async () => {
+        db.felhasznalok.deleteMany.mockResolvedValue({ count: 2 });
+        expect(await megerositetlenFiokokTorlese(most)).toBe(2);
+        expect(db.felhasznalok.deleteMany).toHaveBeenCalledExactlyOnceWith({
+            where: {
+                email_verified: false,
+                regisztracio_datuma: { lt: new Date('2026-05-25T12:00:00Z') },
+                OR: [{ verification_lejarat: null }, { verification_lejarat: { lt: most } }],
+                google_id: null,
+                utolso_fizetes_session: null,
+                elofizetes_lejarat: null,
+                NOT: { role: 'admin' },
+                hir_forrasok: { none: {} },
+                hirek: { none: {} }
+            }
+        });
     });
 });
 

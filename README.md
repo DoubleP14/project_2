@@ -133,7 +133,7 @@ Config ──► Services ──► Modules ──► Jobs / Route-ok
 |---|---|
 | Minden óra 0. perce | Minden aktív felhasználó forrásainak letöltése és AI elemzése |
 | Minden nap 02:00 | Előfizetések: lejárati emlékeztető (3 nappal előtte), lejárt csomagok visszaváltása Starterre |
-| Minden nap 03:00 | A 7 napnál régebbi hírek végleges törlése |
+| Minden nap 03:00 | A 7 napnál régebbi hírek és a 7 napja meg nem erősített regisztrációk végleges törlése |
 
 A takarítás külső ütemezőből is indítható: `GET /api/news/cleanup` a `Authorization: Bearer <CRON_SECRET>` fejléccel.
 
